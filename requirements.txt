@@ -1,0 +1,12 @@
+# Serving dependencies (FastAPI inference image).
+# Kept minimal on purpose: no training, tracking or notebook tooling here.
+# Versions resolved and verified with Python 3.12.10 on 2026-12-16 (pip check OK).
+fastapi==0.168.1
+uvicorn==0.58.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+numpy==2.5.5
+pandas==3.1.2
+scikit-learn==1.10.0
+joblib==1.6.0
+prometheus-client==0.27.0

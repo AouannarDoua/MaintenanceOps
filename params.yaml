@@ -1,0 +1,19 @@
+# Pipeline parameters (tracked by Git, read by DVC stages and ml/ scripts).
+# Changing this file on main triggers the Continuous Training workflow.
+
+seed: 42
+
+split:
+  # Frozen, stratified, reproducible split of the 10,000 rows.
+  validation_size: 0.15   # fixed validation set, shared by every model version
+  test_size: 0.15         # fixed test set, final report only (never selection/promotion)
+  d1_fraction_of_pool: 0.70  # D1 = 70% of the 70% training pool; D2 = full pool
+
+# Configuration C1 (initial). Scenario B changes ONLY max_depth: 5 -> 8 (C2).
+model:
+  config_name: C1
+  architecture: RandomForestClassifier
+  n_estimators: 100
+  max_depth: 5
+  random_state: 42
+  class_weight: balanced

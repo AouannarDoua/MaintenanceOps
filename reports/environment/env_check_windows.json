@@ -1,0 +1,84 @@
+{
+  "generated_at": "2026-12-16T22:54:09.569564+00:00",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "machine": "AMD64",
+  "python": "3.12.10",
+  "packages": {
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "scikit-learn": "1.10.0",
+    "xgboost": "3.4.1",
+    "mlflow": "3.18.1",
+    "dvc": "3.67.1",
+    "fastapi": "0.168.1",
+    "pydantic": "2.14.4",
+    "uvicorn": "0.58.0",
+    "prometheus-client": "0.27.0",
+    "joblib": "1.6.0"
+  },
+  "all_passed": true,
+  "checks": [
+    {
+      "check": "python_version",
+      "status": "passed",
+      "detail": "3.12.10",
+      "duration_seconds": 0.0,
+      "warnings": []
+    },
+    {
+      "check": "pinned_versions",
+      "status": "passed",
+      "detail": "24 pinned distributions match",
+      "duration_seconds": 0.033,
+      "warnings": []
+    },
+    {
+      "check": "sklearn_pipeline_joblib",
+      "status": "passed",
+      "detail": "RandomForest pipeline fit + joblib round-trip OK (93051 bytes)",
+      "duration_seconds": 1.779,
+      "warnings": []
+    },
+    {
+      "check": "xgboost",
+      "status": "passed",
+      "detail": "XGBoost inside sklearn Pipeline fit + predict_proba OK",
+      "duration_seconds": 2.205,
+      "warnings": []
+    },
+    {
+      "check": "mlflow_tracking_registry",
+      "status": "passed",
+      "detail": "tracking + registry + alias OK (run a38d7ec1f5654f8ebdcc0d6565a76f95, version 1)",
+      "duration_seconds": 9.909,
+      "warnings": [
+        "Pandas4Warning: Operation with range is deprecated. In a future version these will be treated as scalar-like. To retain the old behavior, explicitly wrap in a Series instead.",
+        "SADeprecationWarning: The ``noload`` loader strategy is deprecated and will be removed in a future release.  This option produces incorrect results by returning ``None`` for related items. (deprecated",
+        "UserWarning: Hint: Inferred schema contains integer column(s). Integer columns in Python cannot represent missing values. If your input data contains missing values at inference time, it will be encod"
+      ]
+    },
+    {
+      "check": "dvc",
+      "status": "passed",
+      "detail": "dvc 3.67.1 + dvc-s3 plugin importable",
+      "duration_seconds": 0.382,
+      "warnings": []
+    },
+    {
+      "check": "fastapi_pydantic_prometheus",
+      "status": "passed",
+      "detail": "FastAPI + Pydantic validation (200/422) + prometheus_client OK",
+      "duration_seconds": 0.103,
+      "warnings": [
+        "StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead."
+      ]
+    },
+    {
+      "check": "matplotlib_seaborn",
+      "status": "passed",
+      "detail": "matplotlib (Agg) + seaborn render OK (11022 bytes)",
+      "duration_seconds": 0.44,
+      "warnings": []
+    }
+  ]
+}

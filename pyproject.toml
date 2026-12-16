@@ -1,0 +1,45 @@
+[project]
+name = "maintenanceops"
+version = "0.1.0"
+description = "Intelligent predictive maintenance platform (academic prototype on synthetic AI4I 2020 data)."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+authors = [{ name = "Doua Aouannar" }, { name = "Imane" }]
+
+# Dependencies are pinned in requirements*.txt (serving / ml / dev split).
+# This file only centralizes tool configuration.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: tests that load a real model or exercise the full API",
+    "slow: tests that take more than a few seconds",
+]
+
+[tool.coverage.run]
+source = ["app", "ml"]
+branch = true
+# Relative paths in coverage.xml so SonarQube Cloud can map files in CI.
+relative_files = true
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+]
+
+[tool.coverage.xml]
+output = "coverage.xml"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "C4"]

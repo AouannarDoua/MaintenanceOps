@@ -1,0 +1,15 @@
+# Normalize line endings: LF in the repository, regardless of the OS.
+# Prevents CRLF/LF noise between Windows (dev) and Linux (GitHub Actions, Docker).
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF.
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files.
+*.png binary
+*.jpg binary
+*.joblib binary
+*.zip binary
+*.pdf binary

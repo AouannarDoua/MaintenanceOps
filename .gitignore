@@ -1,0 +1,64 @@
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.python-eggs/
+
+# ---------- Secrets / local config (never commit) ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.aws/
+credentials*
+
+# ---------- Data: content is versioned by DVC, not Git ----------
+# Only .gitkeep, DVC pointer files (*.dvc) and DVC-managed .gitignore files are committed.
+/data/raw/*
+!/data/raw/.gitkeep
+!/data/raw/*.dvc
+!/data/raw/.gitignore
+/data/splits/*
+!/data/splits/.gitkeep
+!/data/splits/*.dvc
+!/data/splits/.gitignore
+/data/train/*
+!/data/train/.gitkeep
+!/data/train/*.dvc
+!/data/train/.gitignore
+/data/processed/*
+!/data/processed/.gitkeep
+!/data/processed/.gitignore
+
+# ---------- Model artifacts: produced by the DVC pipeline / CT ----------
+/models/*
+!/models/.gitkeep
+!/models/.gitignore
+/dist/
+
+# ---------- MLflow local tracking ----------
+mlruns/
+mlartifacts/
+mlflow.db
+
+# ---------- Tests / quality ----------
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+junit*.xml
+
+# ---------- Notebooks ----------
+.ipynb_checkpoints/
+
+# ---------- IDE / OS ----------
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

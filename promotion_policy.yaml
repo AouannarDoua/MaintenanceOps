@@ -1,0 +1,32 @@
+# Model promotion policy (versioned).
+# Rule validated on 2026-12-16: non-regression with tolerance versus the champion,
+# plus absolute minimum thresholds and resource limits.
+#
+# STATUS: draft. Absolute thresholds and resource limits are left null on purpose:
+# they will be fixed from the first real experiments (phase 4) and frozen BEFORE
+# demo scenarios A and B. Once frozen, `status` becomes `frozen` and the values
+# must not be changed to force a promotion.
+#
+# All candidates are compared on the same frozen validation set.
+# The test set is never used here.
+
+status: draft
+
+prerequisites:
+  data_validation_passed: true
+  pipeline_tests_passed: true
+
+absolute_thresholds:      # candidate metric >= threshold (validation set)
+  f1_macro: null
+  recall_failure: null
+  average_precision: null
+
+non_regression_tolerance: # candidate >= champion - tolerance (proposed values)
+  f1_macro: 0.01
+  recall_failure: 0.02    # ~1 missed failure out of ~50 in validation
+  average_precision: 0.01
+
+resource_limits:          # measured by ml/benchmark.py in the CT workflow
+  max_artifact_size_mb: null
+  max_inference_p95_ms: null
+  max_inference_peak_memory_mb: null

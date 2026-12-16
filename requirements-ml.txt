@@ -1,0 +1,12 @@
+# Training / MLOps dependencies (local dev + Continuous Training workflow).
+# Includes the serving stack so that the trained artifact is built with the
+# exact same scikit-learn / numpy / pandas versions that serve it.
+-r requirements.txt
+xgboost==3.4.1
+mlflow==3.18.1
+dvc[s3]==3.67.1
+matplotlib==3.11.2
+seaborn==0.13.2
+psutil==7.2.2
+PyYAML==6.0.5
+requests==2.34.2
