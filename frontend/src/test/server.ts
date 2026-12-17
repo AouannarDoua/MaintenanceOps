@@ -6,6 +6,7 @@ import { setupServer } from "msw/node";
 import {
   inputSchemaFixture,
   modelCardFixture,
+  performanceFixture,
   predictionResultFixture,
   recentFixture,
   statsFixture,
@@ -23,6 +24,7 @@ export const handlers = [
   http.get(api("/predictions"), () => HttpResponse.json(recentFixture)),
   http.get(api("/model/input-schema"), () => HttpResponse.json(inputSchemaFixture)),
   http.post(api("/predict"), () => HttpResponse.json(predictionResultFixture)),
+  http.get(api("/model/performance"), () => HttpResponse.json(performanceFixture)),
 ];
 
 export const server = setupServer(...handlers);

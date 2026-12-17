@@ -1,7 +1,7 @@
 # DevOps Handoff — contrat d'intégration ML & MLOps ↔ DevOps & Cloud
 
 > **Auteure** : Doua (application web, ML & MLOps) · **Destinataire** : Imane (DevOps & Cloud)
-> **Version** : 0.7 (phase 7, 2026-12-17), document **vivant** mis à jour à chaque phase.
+> **Version** : 0.8 (phase 8, 2026-12-17), document **vivant** mis à jour à chaque phase.
 >
 > **Répartition révisée le 2026-12-17** : Doua réalise toute l'application web (frontend React + backend FastAPI), le ML et le MLOps. Imane réalise le DevOps & Cloud (CI/CD, Playwright, SonarQube Cloud, Docker, registre, Terraform/AWS, K3s, déploiement, smoke tests en pipeline, rollback, Prometheus/Grafana/Alertmanager). Ce document décrit **ce dont l'application a besoin** ; l'infrastructure reste entièrement à Imane.
 
@@ -440,6 +440,7 @@ Le digest est enregistré comme tag de la version MLflow et comme annotation du 
 | Date | Version | Changement |
 |---|---|---|
 | 2026-12-16 | 0.1 | Création : contrats d'API, exécution, variables, S3/IAM, MLflow, CT→CD, métriques (provisoires) |
+| 2026-12-17 | 0.8 | Phase 8 : pages Model Performance et Model Information. **Aucun changement de contrat d’API** (lecture de `GET /model/performance` et `GET /model-card`) |
 | 2026-12-17 | 0.7 | Phase 7 : pages Prediction et History. **Aucun changement de contrat d’API.** Le frontend appelle `GET /model/input-schema`, `POST /predict`, `GET /predictions` et `GET /predictions/export` (lien de téléchargement même origine : le proxy doit transmettre `Content-Disposition`) |
 | 2026-12-17 | 0.6 | Phase 6 : build du frontend (§1) : dossier, Node, `npm ci`, sortie statique `dist/`, `VITE_API_BASE_PATH` au build, fallback SPA, proxy `/api` |
 | 2026-12-17 | 0.5 | Phase 5 (backend) et **nouvelle répartition** (le frontend passe à Doua). **Changements du contrat** : `failure_probability` renommé `risk_score` (+ `decision_threshold`, `calibrated`, `score_band`, `out_of_range`, `id`, `stored`) ; enveloppe d'erreur finale avec `request_id` ; 7 nouvelles routes (§3) ; `MODEL_DIR` pointe vers le **bundle** (défaut `bundle`) ; `CORS_ALLOWED_ORIGINS` vide par défaut (même origine via `/api`) ; nouvelles variables `DATABASE_URL`, `APP_ROOT_PATH`, `APP_GIT_SHA` ; **API avec état** (historique, §2) ; noms réels des métriques (§11, label `status` au lieu de `status_code`) ; dépendance `sqlalchemy` |

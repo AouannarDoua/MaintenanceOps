@@ -175,7 +175,7 @@ describe("System Health", () => {
 });
 
 describe("Layout and navigation", () => {
-  it("lists the six pages and marks the ones not built yet", async () => {
+  it("lists the six pages, all available", async () => {
     renderRoute("/");
     const nav = screen.getAllByRole("navigation", { name: "Main" })[0]!;
     const links = within(nav).getAllByRole("link");
@@ -187,14 +187,8 @@ describe("Layout and navigation", () => {
       "Model Information",
       "System Health",
     ]);
-    expect(within(nav).getAllByText("Soon")).toHaveLength(2);
+    expect(within(nav).queryAllByText("Soon")).toHaveLength(0);
     expect(await screen.findByText("Operational")).toBeInTheDocument();
-  });
-
-  it("shows a placeholder for a planned page, without data", async () => {
-    renderRoute("/performance");
-    expect(await screen.findByRole("heading", { name: "Model Performance" })).toBeInTheDocument();
-    expect(screen.getByText("Delivered in phase 8")).toBeInTheDocument();
   });
 
   it("shows a not-found page for unknown addresses", async () => {

@@ -11,6 +11,12 @@ export const PredictionPage = lazy(() =>
 export const HistoryPage = lazy(() =>
   import("./HistoryPage").then((m) => ({ default: m.HistoryPage })),
 );
+export const PerformancePage = lazy(() =>
+  import("./PerformancePage").then((m) => ({ default: m.PerformancePage })),
+);
+export const ModelInfoPage = lazy(() =>
+  import("./ModelInfoPage").then((m) => ({ default: m.ModelInfoPage })),
+);
 export const SystemHealthPage = lazy(() =>
   import("./SystemHealthPage").then((m) => ({ default: m.SystemHealthPage })),
 );

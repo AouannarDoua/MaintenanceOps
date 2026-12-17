@@ -15,6 +15,7 @@ import type {
   HealthResponse,
   HistoryFilters,
   InputSchema,
+  PerformanceReport,
   PredictionInput,
   PredictionResult,
   ModelCard,
@@ -34,6 +35,7 @@ export const queryKeys = {
   page: (filters: HistoryFilters, limit: number, offset: number) =>
     ["predictions", "page", filters, limit, offset] as const,
   inputSchema: ["model", "input-schema"] as const,
+  performance: ["model", "performance"] as const,
   predictionsRoot: ["predictions"] as const,
 };
 
@@ -127,5 +129,13 @@ export function usePredict() {
     mutationFn: (input: PredictionInput) =>
       apiRequest<PredictionResult>("/predict", { method: "POST", body: input }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.predictionsRoot }),
+  });
+}
+
+export function useModelPerformance() {
+  return useQuery({
+    queryKey: queryKeys.performance,
+    queryFn: ({ signal }) => apiRequest<PerformanceReport>("/model/performance", { signal }),
+    staleTime: 5 * 60_000,
   });
 }

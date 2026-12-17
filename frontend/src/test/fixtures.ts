@@ -4,8 +4,10 @@
  */
 
 import type {
+  EvaluationMetrics,
   InputSchema,
   ModelCard,
+  PerformanceReport,
   PredictionPage,
   PredictionResult,
   PredictionStats,
@@ -256,4 +258,99 @@ export const predictionResultFixture: PredictionResult = {
   out_of_range: [{ field: "torque", value: 90, observed_min: 9, observed_max: 77 }],
   score_band: { low: 0.4, high: 1, n: 150, failures: 44, observed_failure_rate: 0.2933 },
   stored: true,
+};
+
+const evalMetrics = (over: Partial<EvaluationMetrics> = {}): EvaluationMetrics => ({
+  threshold: 0.5,
+  n_samples: 200,
+  n_failures: 20,
+  accuracy: 0.9,
+  balanced_accuracy: 0.85,
+  precision_failure: 0.4,
+  recall_failure: 0.722,
+  f1_failure: 0.5,
+  f1_macro: 0.611,
+  roc_auc: 0.9,
+  average_precision: 0.633,
+  brier_score: 0.05,
+  confusion_matrix: { tn: 160, fp: 20, fn: 6, tp: 14 },
+  ...over,
+});
+
+export const performanceFixture: PerformanceReport = {
+  model_version: "C1-test",
+  artifact_sha256: "a".repeat(64),
+  config: "C1",
+  evaluated_on: "validation",
+  validation_set_sha256: "d".repeat(64),
+  test_set_used: false,
+  decision_threshold: 0.5,
+  metrics: evalMetrics(),
+  bootstrap: { f1_macro: { std: 0.02, ci95_low: 0.55, ci95_high: 0.66 } },
+  curves: {
+    roc: [
+      { fpr: 0, tpr: 0, threshold: 1 },
+      { fpr: 0.1, tpr: 0.7, threshold: 0.5 },
+      { fpr: 1, tpr: 1, threshold: 0 },
+    ],
+    pr: [
+      { recall: 1, precision: 0.1, threshold: 0 },
+      { recall: 0.7, precision: 0.4, threshold: 0.5 },
+    ],
+  },
+  threshold_sweep: [
+    { threshold: 0.3, precision_failure: 0.2, recall_failure: 0.9, f1_macro: 0.5, fn: 2, fp: 70 },
+    {
+      threshold: 0.5,
+      precision_failure: 0.4,
+      recall_failure: 0.722,
+      f1_macro: 0.611,
+      fn: 6,
+      fp: 20,
+    },
+  ],
+  calibration: {
+    bins: [
+      { mean_predicted: 0.05, observed_rate: 0 },
+      { mean_predicted: 0.6, observed_rate: 0.3 },
+    ],
+    mean_predicted_score: 0.2,
+    observed_failure_rate: 0.1,
+    brier_constant_prior: 0.09,
+  },
+  score_bands: [{ low: 0, high: 0.3, n: 100, failures: 1, observed_failure_rate: 0.01 }],
+  comparison: {
+    dataset_version: "D1",
+    train_rows: 1000,
+    validation_rows: 200,
+    cv_folds: 5,
+    threshold: 0.5,
+    results: [
+      { name: "LogisticRegression", validation: evalMetrics({ f1_macro: 0.4 }) },
+      {
+        name: "RandomForestClassifier+physics",
+        validation: evalMetrics(),
+        cv_d1: { f1_macro: { mean: 0.6, std: 0.03 } },
+      },
+      { name: "XGBClassifier+physics", validation: evalMetrics({ f1_macro: 0.7 }) },
+    ],
+  },
+  study: {
+    decision_threshold: 0.5,
+    models: {
+      "Dummy (most_frequent)": evalMetrics({ f1_macro: 0.47, recall_failure: 0 }),
+      "RandomForest C1+physics (artifact)": evalMetrics(),
+    },
+    paired_bootstrap_rf_minus_xgb: {
+      f1_macro: { mean_diff: -0.1, ci95_low: -0.15, ci95_high: -0.05, share_a_better: 0 },
+    },
+    oof_threshold_on_d1: {
+      "RandomForest C1+physics": {
+        threshold: 0.7,
+        oof_f1_macro_at_best: 0.9,
+        oof_f1_macro_at_0_5: 0.8,
+      },
+    },
+    false_negatives_by_mode: { "RandomForest C1+physics (artifact)": { TWF: 4, PWF: 2 } },
+  },
 };

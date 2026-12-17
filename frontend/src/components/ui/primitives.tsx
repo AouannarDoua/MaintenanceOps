@@ -70,7 +70,7 @@ export function Skeleton({ className }: { className?: string }) {
 export function KeyValueList({
   items,
 }: {
-  items: { label: string; value: ReactNode; mono?: boolean; title?: string }[];
+  items: { label: string; value: ReactNode; mono?: boolean; title?: string; wrap?: boolean }[];
 }) {
   return (
     <dl className="divide-y divide-line">
@@ -78,7 +78,11 @@ export function KeyValueList({
         <div key={item.label} className="flex items-baseline justify-between gap-4 py-2 text-sm">
           <dt className="shrink-0 text-muted">{item.label}</dt>
           <dd
-            className={cx("min-w-0 truncate text-right text-ink", item.mono && "font-mono text-xs")}
+            className={cx(
+              "min-w-0 text-right text-ink",
+              item.wrap ? "break-words" : "truncate",
+              item.mono && "font-mono text-xs",
+            )}
             title={item.title}
           >
             {item.value}

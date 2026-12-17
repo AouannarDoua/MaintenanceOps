@@ -116,6 +116,14 @@ export interface ModelCard {
     mlflow_run_id: string | null;
     validation_set_sha256: string | null;
   };
+  runtime?: { python_version: string | null; library_versions: Record<string, string | null> };
+  promotion_policy?: {
+    policy_version: number;
+    status: string;
+    frozen_on: string | null;
+    absolute_thresholds: Record<string, number>;
+    non_regression_tolerance: Record<string, number>;
+  } | null;
   validation_metrics: ValidationMetrics;
   limitations: string[];
   intended_use: string[];
@@ -231,4 +239,91 @@ export interface HistoryFilters {
   date_from?: string;
   date_to?: string;
   model_version?: string;
+}
+
+export interface ConfusionMatrix {
+  tn: number;
+  fp: number;
+  fn: number;
+  tp: number;
+}
+
+export interface EvaluationMetrics {
+  threshold: number;
+  n_samples: number;
+  n_failures: number;
+  accuracy: number;
+  balanced_accuracy: number;
+  precision_failure: number;
+  recall_failure: number;
+  f1_failure: number;
+  f1_macro: number;
+  roc_auc: number;
+  average_precision: number;
+  brier_score: number;
+  confusion_matrix: ConfusionMatrix;
+}
+
+export interface Interval {
+  std: number;
+  ci95_low: number;
+  ci95_high: number;
+}
+
+export interface PerformanceReport {
+  model_version: string;
+  artifact_sha256: string;
+  config: string;
+  evaluated_on: string | null;
+  validation_set_sha256: string | null;
+  test_set_used: boolean;
+  decision_threshold: number | null;
+  metrics: EvaluationMetrics;
+  bootstrap: Partial<Record<string, Interval>> | null;
+  curves: {
+    roc: { fpr: number; tpr: number; threshold: number }[];
+    pr: { recall: number; precision: number; threshold: number }[];
+  } | null;
+  threshold_sweep:
+    | {
+        threshold: number;
+        precision_failure: number;
+        recall_failure: number;
+        f1_macro: number;
+        fn: number;
+        fp: number;
+      }[]
+    | null;
+  calibration: {
+    bins: { mean_predicted: number; observed_rate: number }[];
+    mean_predicted_score: number;
+    observed_failure_rate: number;
+    brier_constant_prior: number;
+  } | null;
+  score_bands: ScoreBand[] | null;
+  comparison: {
+    dataset_version: string;
+    train_rows: number;
+    validation_rows: number;
+    cv_folds: number;
+    threshold: number;
+    results: {
+      name: string;
+      validation: EvaluationMetrics;
+      cv_d1?: Partial<Record<string, { mean: number; std: number }>>;
+    }[];
+  } | null;
+  study: {
+    decision_threshold: number;
+    models: Record<string, EvaluationMetrics>;
+    paired_bootstrap_rf_minus_xgb?: Record<
+      string,
+      { mean_diff: number; ci95_low: number; ci95_high: number; share_a_better: number }
+    >;
+    oof_threshold_on_d1?: Record<
+      string,
+      { threshold: number; oof_f1_macro_at_best: number; oof_f1_macro_at_0_5: number }
+    >;
+    false_negatives_by_mode?: Record<string, Record<string, number>>;
+  } | null;
 }
