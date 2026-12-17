@@ -298,6 +298,10 @@ def confirm(version: str, smoke_report_path: Path) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # MLflow prints non-ASCII characters; a redirected Windows console is cp1252.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     parser = argparse.ArgumentParser(description="Continuous Training.")
     sub = parser.add_subparsers(dest="command", required=True)

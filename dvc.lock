@@ -93,8 +93,8 @@ stages:
       size: 2779
     - path: ml/metadata.py
       hash: md5
-      md5: b1fcf1c99b5942e1d5092a9e6007aa67
-      size: 5408
+      md5: 7d964522d92206041d318646755a39c3
+      size: 5770
     - path: ml/preprocess.py
       hash: md5
       md5: 78a95eb794cd5b95107e46338c028837
@@ -117,7 +117,7 @@ stages:
     outs:
     - path: models/metadata.json
       hash: md5
-      md5: ae1c3c4290c2e60e33f397bab60bd5ee
+      md5: ae08337bcfb9153c1933b1978c9b8b42
       size: 1442
     - path: models/model.joblib
       hash: md5
@@ -144,7 +144,7 @@ stages:
       size: 9823
     - path: models/metadata.json
       hash: md5
-      md5: ae1c3c4290c2e60e33f397bab60bd5ee
+      md5: ae08337bcfb9153c1933b1978c9b8b42
       size: 1442
     - path: models/model.joblib
       hash: md5
