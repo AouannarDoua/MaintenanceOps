@@ -69,7 +69,8 @@ def test_data_inputs_are_dvc_tracked() -> None:
         assert len(pointer["outs"][0]["md5"]) == 32
 
 
-def test_model_and_processed_data_are_not_in_git() -> None:
-    ignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
-    for pattern in ("/models/*", "/data/processed/*", "/data/raw/*", "/data/splits/*"):
-        assert pattern in ignore
+def test_data_and_models_are_git_ignored_without_hiding_pointers() -> None:
+    rules = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert {"/data/**/*.csv", "/data/**/*.zip", "/models/*"} <= set(rules)
+    # A `/data/<dir>/*` rule makes DVC skip the directory and lose its *.dvc pointers.
+    assert not [r for r in rules if r.startswith("/data/") and r.endswith("/*")]

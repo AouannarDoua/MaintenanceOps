@@ -16,25 +16,13 @@ venv/
 credentials*
 
 # ---------- Data: content is versioned by DVC, not Git ----------
-# Only .gitkeep, DVC pointer files (*.dvc), DVC-managed .gitignore files and the small
-# JSON manifests (row counts + SHA-256, no data rows) are committed.
-/data/raw/*
-!/data/raw/.gitkeep
-!/data/raw/*.dvc
-!/data/raw/.gitignore
-/data/splits/*
-!/data/splits/.gitkeep
-!/data/splits/*.dvc
-!/data/splits/.gitignore
-!/data/splits/split_manifest.json
-/data/train/*
-!/data/train/.gitkeep
-!/data/train/*.dvc
-!/data/train/.gitignore
-!/data/train/manifest.json
-/data/processed/*
-!/data/processed/.gitkeep
-!/data/processed/.gitignore
+# Data files are ignored by EXTENSION, never with `/data/<dir>/*`: DVC skips a directory
+# that matches an ignore rule and would then miss the *.dvc pointers inside it.
+# Committed: .gitkeep, *.dvc pointers and the JSON manifests (row counts + SHA-256, no rows).
+/data/**/*.csv
+/data/**/*.zip
+/data/**/*.parquet
+/data/**/*.xlsx
 
 # ---------- Model artifacts: produced by the DVC pipeline / CT ----------
 /models/*
