@@ -25,6 +25,8 @@ branch = true
 relative_files = true
 
 [tool.coverage.report]
+# Minimum total coverage, enforced locally and in CI (.github/workflows/ci.yml).
+fail_under = 90
 show_missing = true
 skip_empty = true
 exclude_lines = [
