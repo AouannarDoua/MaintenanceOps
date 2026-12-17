@@ -108,21 +108,21 @@ stages:
         features:
           engineered: true
         model:
-          config_name: C1
+          config_name: C2
           architecture: RandomForestClassifier
           n_estimators: 100
-          max_depth: 5
+          max_depth: 8
           random_state: 42
           class_weight: balanced
     outs:
     - path: models/metadata.json
       hash: md5
-      md5: 41ed1f3a770c92c02d7362d30a9bdfdb
-      size: 1440
+      md5: d8bc39cb642f695f65718f5417134573
+      size: 1442
     - path: models/model.joblib
       hash: md5
-      md5: 476c875cc32a933d4a13959115bb21a4
-      size: 153706
+      md5: 9fc5f727c88c425bea482ef7f0e75d52
+      size: 354851
   evaluate:
     cmd: python -m ml.evaluate
     deps:
@@ -144,26 +144,26 @@ stages:
       size: 9823
     - path: models/metadata.json
       hash: md5
-      md5: 41ed1f3a770c92c02d7362d30a9bdfdb
-      size: 1440
+      md5: d8bc39cb642f695f65718f5417134573
+      size: 1442
     - path: models/model.joblib
       hash: md5
-      md5: 476c875cc32a933d4a13959115bb21a4
-      size: 153706
+      md5: 9fc5f727c88c425bea482ef7f0e75d52
+      size: 354851
     outs:
     - path: reports/figures/eval_calibration.png
       hash: md5
-      md5: 2a10ee08287f1602792d4425e7165013
-      size: 46076
+      md5: a31f7f81bcc0fd26dd8b1d8dace935a7
+      size: 46296
     - path: reports/figures/eval_confusion_matrix.png
       hash: md5
-      md5: ac6ce580781cc6f9f4cfba7142afe728
-      size: 38254
+      md5: c89cc9f33d44c44205a77e8a0e26fc05
+      size: 37582
     - path: reports/figures/eval_roc_pr.png
       hash: md5
-      md5: 6f75adee3587921cf582c779a189e3a2
-      size: 70144
+      md5: 5ecd7424a202c1408373cfb81ba6d436
+      size: 70199
     - path: reports/metrics/validation.json
       hash: md5
-      md5: 080645a092fd67d2a1d106da4e665dbf
-      size: 50911
+      md5: 6c9450edb577346611e0931355b766aa
+      size: 52116
