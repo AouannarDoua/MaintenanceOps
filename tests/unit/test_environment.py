@@ -77,7 +77,7 @@ def test_params_documented_configuration(repo_root: Path) -> None:
     params = yaml.safe_load((repo_root / "params.yaml").read_text(encoding="utf-8"))
     model = params["model"]
     # C1 (initial) or C2 (scenario B): they differ ONLY by max_depth.
-    depth = {"C1": 5, "C2": 8}[model["config_name"]]
+    depth = {"C1": 5, "C2": 8, "C3": 1}[model["config_name"]]  # C3: scenario D only
     assert model == {
         "config_name": model["config_name"],
         "architecture": "RandomForestClassifier",

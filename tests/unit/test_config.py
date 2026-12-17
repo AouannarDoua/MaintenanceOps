@@ -30,7 +30,7 @@ def write(tmp_path: Path, content: dict) -> Path:
 
 
 # The documented configurations (docs/SCENARIOS.md): C2 changes ONLY max_depth.
-KNOWN_CONFIGS = {"C1": {"max_depth": 5}, "C2": {"max_depth": 8}}
+KNOWN_CONFIGS = {"C1": {"max_depth": 5}, "C2": {"max_depth": 8}, "C3": {"max_depth": 1}}
 
 
 def test_repository_params_are_a_documented_configuration() -> None:
