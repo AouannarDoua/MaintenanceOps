@@ -1,0 +1,15 @@
+{
+  "frozen_at": "2026-12-17T20:15:28+00:00",
+  "model_version": "v3",
+  "registry": {
+    "registered_model": "maintenanceops-failure-classifier",
+    "version": "3"
+  },
+  "mlflow_run_id": "8ec6f3d671e349c2b462168283df7f02",
+  "artifact_sha256": "4fcf2d3d935b6cacb519baae26747ad68cce8942eda8648245f699257e2ec499",
+  "config": "C2",
+  "dataset_version": "D2",
+  "decision_threshold": 0.5,
+  "note": "Selection frozen after scenarios A-D (2026-12-17): champion v3 (C2/D2) chosen by the CT on the validation set only; v1 and v2 superseded; scenario D candidate (C3) rejected. The test split was only read by the DVC validate stage (schema and disjointness checks); it was never scored and never used for training, hyper-parameters, threshold, selection or promotion.",
+  "test_set_read_before_freeze": false
+}
