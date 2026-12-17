@@ -22,6 +22,7 @@ BANDS = [
 def test_settings_defaults_and_cors_parsing(monkeypatch) -> None:
     monkeypatch.setenv("CORS_ALLOWED_ORIGINS", "http://a.test, http://b.test,,")
     monkeypatch.setenv("MODEL_DIR", "/models/bundle")
+    monkeypatch.delenv("DATABASE_URL", raising=False)  # set to in-memory by the session guard
     settings = Settings(_env_file=None)
     assert settings.cors_origins == ["http://a.test", "http://b.test"]
     assert settings.model_dir.as_posix() == "/models/bundle"

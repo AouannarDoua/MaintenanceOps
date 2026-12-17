@@ -110,3 +110,62 @@ def raw_csv(tmp_path: Path, raw_frame: pd.DataFrame) -> Path:
     path.parent.mkdir(parents=True)
     raw_frame.to_csv(path, index=False)
     return path
+
+
+# ----------------------------------------------------------------- real-artifact guard
+# The suite must never modify the real model, data, reports, registry or local database.
+# 1. For the whole session, every service a test could reach by default points to a
+#    temporary location (MLflow store, history database, served model directory).
+# 2. The real artifacts are fingerprinted before and after the session: any change fails
+#    the run, whichever test caused it.
+PROTECTED_PATHS = (
+    "bundle",
+    "models",
+    "reports",
+    "data",
+    "dvc.lock",
+    "params.yaml",
+    "promotion_policy.yaml",
+    "var/maintenanceops.db",
+    "var/mlflow/artifacts",
+    "var/releases",
+    "var/staging",
+    "var/dvc-remote",
+)
+
+
+def fingerprint(root: Path = REPO_ROOT, paths: tuple[str, ...] = PROTECTED_PATHS) -> dict:
+    """``{relative path: (size, mtime_ns)}`` of every file under the protected paths."""
+    found: dict[str, tuple[int, int]] = {}
+    for name in paths:
+        base = root / name
+        files = [base] if base.is_file() else (p for p in base.rglob("*") if p.is_file())
+        for path in files:
+            if path.exists():
+                stat = path.stat()
+                found[path.relative_to(root).as_posix()] = (stat.st_size, stat.st_mtime_ns)
+    return found
+
+
+@pytest.fixture(scope="session", autouse=True)
+def protect_real_artifacts(tmp_path_factory: pytest.TempPathFactory):
+    import os
+
+    sandbox = tmp_path_factory.mktemp("sandbox")
+    overrides = {
+        "MLFLOW_TRACKING_URI": f"sqlite:///{(sandbox / 'mlflow.db').as_posix()}",
+        "DATABASE_URL": "sqlite://",
+        "MODEL_DIR": str(sandbox / "no_bundle"),
+    }
+    saved = {k: os.environ.get(k) for k in overrides}
+    os.environ.update(overrides)
+    before = fingerprint()
+    yield
+    for key, value in saved.items():
+        if value is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = value
+    after = fingerprint()
+    changed = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
+    assert not changed, f"the test session modified real artifacts: {changed[:10]}"
