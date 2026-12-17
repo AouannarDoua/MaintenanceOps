@@ -6,6 +6,7 @@ import joblib
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 
 from ml import compare_models, train
 from ml.features import FEATURES, TARGET
@@ -43,8 +44,9 @@ def test_train_writes_artifact_and_metadata(workspace) -> None:
     assert set(meta) >= REQUIRED_METADATA
     assert meta["artifact_sha256"] == sha256_file(model_dir / "model.joblib")
     assert meta["dataset_version"] == "D1"
-    assert meta["config"] == "C1"
-    assert meta["params"]["max_depth"] == 5
+    used = yaml.safe_load(workspace["params"].read_text(encoding="utf-8"))["model"]
+    assert meta["config"] == used["config_name"]  # the repository's C1 or C2
+    assert meta["params"]["max_depth"] == used["max_depth"]
     assert meta["model_version"] is None  # assigned only at promotion
     assert meta["input_features"] == list(FEATURES)
     assert meta["feature_engineering"]["enabled"] is True
