@@ -47,9 +47,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     bundle = state.model_service.bundle
     metrics.model_loaded.set(1 if bundle else 0)
     metrics.model_load_duration.set(state.model_service.load_duration_seconds or 0)
+    settings = state.settings
+    metrics.app_info.labels(settings.app_version, settings.app_git_sha or "unknown").set(1)
+    metrics.initialise(bundle.model_version if bundle else None)
     if bundle is not None:
         metrics.model_info.labels(
-            bundle.model_version, bundle.metadata["config"], bundle.artifact_sha256
+            bundle.model_version,
+            bundle.metadata["config"],
+            bundle.artifact_sha256,
+            bundle.metadata.get("mlflow_run_id") or "none",
+            (bundle.metadata.get("git_commit") or "unknown")[:12],
         ).set(1)
     if state.database.init_error:
         LOGGER.error("database init failed: %s", state.database.init_error)

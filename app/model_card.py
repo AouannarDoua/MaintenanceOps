@@ -96,6 +96,8 @@ def build_model_card(bundle: LoadedBundle) -> dict[str, Any]:
             "dvc_hash": m.get("dvc_hash"),
             "mlflow_run_id": m.get("mlflow_run_id"),
             "validation_set_sha256": evaluation.get("validation_set_sha256"),
+            "registered_model": (m.get("registry") or {}).get("registered_model"),
+            "registry_version": (m.get("registry") or {}).get("version"),
         },
         "runtime": {
             "python_version": m.get("python_version"),

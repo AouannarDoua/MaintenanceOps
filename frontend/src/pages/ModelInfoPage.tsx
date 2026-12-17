@@ -124,11 +124,24 @@ function ModelCardView({ card }: { card: ModelCard }) {
               label: "DVC data hash",
               value: orMissing(t.dvc_hash, "Not recorded for this artifact"),
               mono: true,
+              wrap: true,
             },
             {
               label: "MLflow run",
               value: orMissing(t.mlflow_run_id, "Not recorded for this artifact"),
               mono: true,
+              wrap: true,
+            },
+            {
+              label: "Model Registry",
+              value: orMissing(
+                t.registered_model && t.registry_version
+                  ? `${t.registered_model}, version ${t.registry_version}`
+                  : null,
+                "Not a registered release",
+              ),
+              mono: true,
+              wrap: true,
             },
             {
               label: "Validation set SHA-256",

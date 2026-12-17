@@ -1,0 +1,72 @@
+# Prometheus alerting rules PROPOSED for the MaintenanceOps API (owner of the monitoring
+# stack: DevOps). Every metric used here is exposed by GET /metrics (checked by
+# tests/integration/test_monitoring_rules.py). Thresholds are starting points derived from
+# the local measurements (docs/MONITORING.md); tune them on real cluster traffic.
+# Validate with: promtool check rules prometheus_rules.example.yml (not run locally:
+# promtool is not installed on the development machine).
+
+groups:
+  - name: maintenanceops-api
+    rules:
+      - alert: MaintenanceOpsModelNotLoaded
+        expr: max(model_loaded) == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "No verified model bundle loaded: /predict answers 503"
+          runbook: "GET /system/info for the load error; redeploy the champion bundle"
+
+      - alert: MaintenanceOpsPredictionFailures
+        expr: sum by (reason) (increase(prediction_failures_total[5m])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "Prediction requests failed ({{ $labels.reason }})"
+
+      - alert: MaintenanceOpsInvalidInputBurst
+        expr: sum(increase(invalid_predictions_total[1m])) >= 5
+        labels: { severity: warning }
+        annotations:
+          summary: "Burst of rejected prediction inputs (HTTP 422)"
+          description: "Fields: sum by (field) (increase(invalid_prediction_fields_total[5m]))"
+
+      - alert: MaintenanceOpsHigh5xxRatio
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(http_requests_total[5m])), 1e-9) > 0.05
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "More than 5% of API requests fail with 5xx"
+
+      - alert: MaintenanceOpsPredictLatencyP95
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{route="/predict"}[5m]))) > 0.5
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "p95 latency of /predict above 500 ms"
+
+      - alert: MaintenanceOpsHistoryWriteFailures
+        expr: increase(prediction_storage_failures_total[10m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "Predictions returned but not stored in the history"
+
+      - alert: MaintenanceOpsExtrapolationShare
+        expr: |
+          sum(rate(prediction_out_of_range_inputs_total[1h]))
+            / clamp_min(sum(rate(predictions_total[1h])), 1e-9) > 0.2
+        for: 30m
+        labels: { severity: info }
+        annotations:
+          summary: "Many inputs outside the training range (possible data drift)"
+
+      - alert: MaintenanceOpsFailureRiskShareShift
+        expr: |
+          sum(rate(predictions_total{label="failure_risk"}[1h]))
+            / clamp_min(sum(rate(predictions_total[1h])), 1e-9) > 0.3
+        for: 1h
+        labels: { severity: info }
+        annotations:
+          summary: "Share of failure-risk predictions far above validation (6.5%)"

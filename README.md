@@ -36,7 +36,8 @@ Final-year AI engineering project, ENIAD Berkane:
 | 10 | DVC: raw data, frozen splits and training set versioned; `dvc.yaml` pipeline (validate, prepare, train, evaluate); local remote; byte-identical reproduction of C1 | Done ([docs/DVC.md](docs/DVC.md)) |
 | 11 | MLflow tracking and Model Registry (`candidate` / `champion` aliases); stable C1 registered as v1 champion after a passing smoke test | Done ([docs/MLFLOW.md](docs/MLFLOW.md)) |
 | 12 | Continuous Training: change detection, frozen promotion policy v1, release, CT → CD contract, `ct.yml` (enabled once the DevOps infrastructure exists) | Done ([docs/CONTINUOUS_TRAINING.md](docs/CONTINUOUS_TRAINING.md)) |
-| 13-14 | Prometheus completion, demonstration scenarios, final test evaluation | Planned |
+| 13 | Prometheus metrics completed (failures, rejected fields, model and app identity), PromQL and alert rules for DevOps, Model Card with registry / DVC / MLflow identifiers | Done ([docs/MONITORING.md](docs/MONITORING.md)) |
+| 14 | Demonstration scenarios A-D, final test evaluation | Planned |
 
 ## Data
 

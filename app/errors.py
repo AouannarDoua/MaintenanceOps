@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.logs import get_logger
+from app.metrics import field_label
 from app.model_service import ModelNotReadyError
 
 LOGGER = get_logger("errors")
@@ -57,14 +58,18 @@ def validation_details(exc: RequestValidationError) -> list[dict[str, Any]]:
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def _validation(request: Request, exc: RequestValidationError) -> JSONResponse:
+        details = validation_details(exc)
         if request.url.path.endswith("/predict"):
-            request.app.state.metrics.invalid_predictions.inc()
+            metrics = request.app.state.metrics
+            metrics.invalid_predictions.inc()
+            for field in sorted({field_label(d["field"]) for d in details}):
+                metrics.invalid_prediction_fields.labels(field).inc()
         return error_response(
             request,
             422,
             "validation_error",
             "Invalid input. Fix the fields listed in 'details' and retry.",
-            validation_details(exc),
+            details,
         )
 
     @app.exception_handler(StarletteHTTPException)
@@ -76,6 +81,8 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(ModelNotReadyError)
     async def _not_ready(request: Request, exc: ModelNotReadyError) -> JSONResponse:
+        if request.url.path.endswith("/predict"):
+            request.app.state.metrics.prediction_failures.labels("model_not_ready").inc()
         return error_response(
             request,
             503,
@@ -90,6 +97,8 @@ def install_error_handlers(app: FastAPI) -> None:
             "unhandled error",
             extra={"event": "unhandled_error", "request_id": request.state.request_id},
         )
+        if request.url.path.endswith("/predict"):
+            request.app.state.metrics.prediction_failures.labels("internal_error").inc()
         return error_response(
             request,
             500,

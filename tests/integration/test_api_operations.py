@@ -30,6 +30,10 @@ def test_metrics_exposition(client) -> None:
     assert "predictions_total{" in text and "prediction_risk_score_count 1.0" in text
     assert "model_inference_duration_seconds_count 1.0" in text
     assert 'model_info{artifact_sha256="' in text
+    assert 'mlflow_run_id="none"' in text  # synthetic bundle: not a registered release
+    assert 'app_info{git_sha="unknown",version="' in text
+    # Bounded series exist at 0 before anything happens (rate() works from start).
+    assert 'predictions_total{label="failure_risk",model_version="' in text
 
 
 def test_system_info_reports_real_state(client) -> None:
@@ -84,6 +88,20 @@ def test_unexpected_error_returns_500_envelope(bundle_dir) -> None:
     assert body["error"] == "internal_error" and body["request_id"] == "trace-123"
     assert "secret" not in response.text
     assert 'route="/boom",status="500"' in metrics
+    assert 'prediction_failures_total{reason="internal_error"} 0.0' in metrics  # not /predict
+
+
+def test_unexpected_prediction_error_is_counted(bundle_dir, monkeypatch) -> None:
+    from app.model_service import ModelService
+
+    def broken(self, row):  # noqa: ANN001
+        raise RuntimeError("model exploded")
+
+    monkeypatch.setattr(ModelService, "score", broken)
+    with TestClient(create_app(make_settings(bundle_dir)), raise_server_exceptions=False) as c:
+        assert c.post("/predict", json=VALID_INPUT).status_code == 500
+        metrics = c.get("/metrics").text
+    assert 'prediction_failures_total{reason="internal_error"} 1.0' in metrics
 
 
 def test_request_id_is_propagated_or_generated(client) -> None:

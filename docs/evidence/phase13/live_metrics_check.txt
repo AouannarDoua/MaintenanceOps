@@ -1,0 +1,15 @@
+invalid /predict -> HTTP 422
+predictions_total{label="normal",model_version="v1"} 0.0
+predictions_total{label="failure_risk",model_version="v1"} 0.0
+invalid_predictions_total 1.0
+invalid_prediction_fields_total{field="product_type"} 0.0
+invalid_prediction_fields_total{field="air_temperature"} 0.0
+invalid_prediction_fields_total{field="process_temperature"} 1.0
+invalid_prediction_fields_total{field="rotational_speed"} 0.0
+invalid_prediction_fields_total{field="torque"} 0.0
+invalid_prediction_fields_total{field="tool_wear"} 1.0
+prediction_failures_total{reason="model_not_ready"} 0.0
+prediction_failures_total{reason="internal_error"} 0.0
+model_loaded 1.0
+model_info{artifact_sha256="b08daf0ec92d35c00bfd9e3062db4ab26f7527c4b268d9402d87375f823486f0",config="C1",git_commit="29b3eba94505",mlflow_run_id="b6e5eb93fd2c40d592217c81eba7a86a",model_version="v1"} 1.0
+app_info{git_sha="unknown",version="0.1.0"} 1.0

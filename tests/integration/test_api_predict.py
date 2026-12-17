@@ -102,7 +102,15 @@ def test_malformed_json_is_a_validation_error(client) -> None:
 
 def test_invalid_requests_are_counted_and_not_stored(client) -> None:
     client.post("/predict", json={**VALID_INPUT, "product_type": "X"})
-    assert "invalid_predictions_total 1.0" in client.get("/metrics").text
+    client.post("/predict", json={**VALID_INPUT, "torque": -1, "tool_wear": 9999, "foo": 1})
+    metrics = client.get("/metrics").text
+    assert "invalid_predictions_total 2.0" in metrics
+    assert 'invalid_prediction_fields_total{field="product_type"} 1.0' in metrics
+    assert 'invalid_prediction_fields_total{field="torque"} 1.0' in metrics
+    assert 'invalid_prediction_fields_total{field="tool_wear"} 1.0' in metrics
+    assert 'invalid_prediction_fields_total{field="other"} 1.0' in metrics  # unknown field
+    assert 'invalid_prediction_fields_total{field="rotational_speed"} 0.0' in metrics
+    assert 'prediction_failures_total{reason="model_not_ready"} 0.0' in metrics
     assert client.get("/predictions").json()["total"] == 0
 
 

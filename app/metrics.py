@@ -17,6 +17,21 @@ from prometheus_client import (
 
 LATENCY_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5)
 SCORE_BUCKETS = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0)
+FAILURE_REASONS = ("model_not_ready", "internal_error")
+PREDICTION_LABELS = ("normal", "failure_risk")
+KNOWN_FIELDS = (
+    "product_type",
+    "air_temperature",
+    "process_temperature",
+    "rotational_speed",
+    "torque",
+    "tool_wear",
+)
+
+
+def field_label(field: str) -> str:
+    """Bounded label for a rejected field (unknown or nested names -> ``other``)."""
+    return field if field in KNOWN_FIELDS else "other"
 
 
 class AppMetrics:
@@ -61,6 +76,18 @@ class AppMetrics:
             "Prediction requests rejected by input validation (HTTP 422).",
             registry=r,
         )
+        self.invalid_prediction_fields = Counter(
+            "invalid_prediction_fields_total",
+            "Fields named in rejected prediction requests (422), by field (bounded set).",
+            ["field"],
+            registry=r,
+        )
+        self.prediction_failures = Counter(
+            "prediction_failures_total",
+            "Prediction requests that could not be served, by reason.",
+            ["reason"],
+            registry=r,
+        )
         self.out_of_range_inputs = Counter(
             "prediction_out_of_range_inputs_total",
             "Valid inputs outside the range observed in training (extrapolation), by field.",
@@ -78,12 +105,28 @@ class AppMetrics:
         self.model_info = Gauge(
             "model_info",
             "Constant 1, labelled with the identity of the loaded model.",
-            ["model_version", "config", "artifact_sha256"],
+            ["model_version", "config", "artifact_sha256", "mlflow_run_id", "git_commit"],
+            registry=r,
+        )
+        self.app_info = Gauge(
+            "app_info",
+            "Constant 1, labelled with the application version and Git commit.",
+            ["version", "git_sha"],
             registry=r,
         )
         self.model_load_duration = Gauge(
             "model_load_duration_seconds", "Bundle verification + loading time.", registry=r
         )
+
+    def initialise(self, model_version: str | None) -> None:
+        """Create every bounded series at 0 so that rate() / increase() work from start."""
+        for reason in FAILURE_REASONS:
+            self.prediction_failures.labels(reason)
+        for field in KNOWN_FIELDS:
+            self.invalid_prediction_fields.labels(field)
+        if model_version is not None:
+            for label in PREDICTION_LABELS:
+                self.predictions.labels(label, model_version)
 
     def render(self) -> bytes:
         return generate_latest(self.registry)

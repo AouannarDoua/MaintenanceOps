@@ -1,7 +1,7 @@
 # DevOps Handoff — contrat d'intégration ML & MLOps ↔ DevOps & Cloud
 
 > **Auteure** : Doua (application web, ML & MLOps) · **Destinataire** : Imane (DevOps & Cloud)
-> **Version** : 0.12 (phase 12, 2026-12-17), document **vivant** mis à jour à chaque phase.
+> **Version** : 0.13 (phase 13, 2026-12-17), document **vivant** mis à jour à chaque phase.
 >
 > **Répartition révisée le 2026-12-17** : Doua réalise toute l'application web (frontend React + backend FastAPI), le ML et le MLOps. Imane réalise le DevOps & Cloud (CI/CD, Playwright, SonarQube Cloud, Docker, registre, Terraform/AWS, K3s, déploiement, smoke tests en pipeline, rollback, Prometheus/Grafana/Alertmanager). Ce document décrit **ce dont l'application a besoin** ; l'infrastructure reste entièrement à Imane.
 
@@ -400,33 +400,14 @@ Détails, exemple réel et garanties : [CONTINUOUS_TRAINING.md §5](CONTINUOUS_T
 - Un commit qui ne touche que l'application (frontend, API) se déploie avec le bundle du **champion** actuel : `python -m ml.tracking fetch --alias champion --dst <dir>` (SHA-256 vérifié), **jamais** « latest ».
 - **À adapter dans le CI** (branche `feature/ci`) : la garde « aucun fichier dans `data/` ou `models/` » doit maintenant accepter les pointeurs `*.dvc` et les `manifest.json` / `split_manifest.json` committés en phase 10 (ils ne contiennent aucune ligne de données).
 
-## 11. Métriques Prometheus 🟡 (implémentées en phase 5 ; complétées en phase 13)
+## 11. Métriques Prometheus ✅ (complétées en phase 13)
 
-Noms **réellement exposés** par `/metrics` depuis la phase 5 (ils remplacent la proposition provisoire) :
+Liste complète, requêtes PromQL des panneaux Grafana et règles d'alerte proposées : [MONITORING.md](MONITORING.md) et [monitoring/prometheus_rules.example.yml](monitoring/prometheus_rules.example.yml).
 
-| Métrique | Type | Labels (faible cardinalité) |
-|---|---|---|
-| `http_requests_total` | Counter | `method`, `route` (gabarit, ex. `/predictions` ; `unmatched` pour les 404), `status` |
-| `http_request_duration_seconds` | Histogram | `method`, `route` |
-| `predictions_total` | Counter | `label`, `model_version` |
-| `prediction_risk_score` | Histogram | — (distribution des scores renvoyés) |
-| `model_inference_duration_seconds` | Histogram | — (temps passé dans le modèle seul) |
-| `invalid_predictions_total` | Counter | — (rejets 422 sur `/predict`) |
-| `prediction_out_of_range_inputs_total` | Counter | `field` (5 valeurs possibles) |
-| `prediction_storage_failures_total` | Counter | — |
-| `model_loaded` | Gauge | — (1 si un bundle vérifié est chargé) |
-| `model_load_duration_seconds` | Gauge | — |
-| `model_info` | Gauge (= 1) | `model_version`, `config`, `artifact_sha256` |
-
-Les entrées brutes des utilisateurs ne sont **jamais** collectées. Les rejets de validation Pydantic sont comptés même s'ils se produisent avant la fonction de prédiction.
-
-Alerte prévue :
-
-```promql
-sum(increase(invalid_predictions_total[1m])) >= 5
-```
-
-La règle Alertmanager complète et la procédure de test seront fournies en phase 13.
+- Scrape : `GET /metrics` sur le port 8000 du pod (pas d'authentification sur cette route ; ne pas l'exposer par l'ingress public). **1 worker Uvicorn par pod** (pas de mode multiprocess).
+- Nouveautés phase 13 : `prediction_failures_total{reason}`, `invalid_prediction_fields_total{field}`, `app_info{version,git_sha}` ; `model_info` porte aussi `mlflow_run_id` et `git_commit`. Les noms existants n'ont pas changé.
+- Renseigner `APP_VERSION` et `APP_GIT_SHA` dans le Deployment pour `app_info`.
+- À faire côté DevOps : `promtool check rules`, brancher les règles dans Prometheus, router les sévérités (`critical`, `warning`, `info`) dans Alertmanager, créer le tableau de bord Grafana.
 
 ## 12. Smoke tests ✅ (script livré en phase 9 ; intégration CD en attente)
 
@@ -472,6 +453,7 @@ Le digest est enregistré comme tag de la version MLflow et comme annotation du 
 | Date | Version | Changement |
 |---|---|---|
 | 2026-12-16 | 0.1 | Création : contrats d'API, exécution, variables, S3/IAM, MLflow, CT→CD, métriques (provisoires) |
+| 2026-12-17 | 0.13 | Phase 13 : métriques complétées (§11), règles d'alerte et PromQL proposées, Model Card avec identifiants du registry |
 | 2026-12-17 | 0.12 | Phase 12 : `ct.yml` (désactivé jusqu'à `CT_ENABLED`), contrat CT → CD réel (§10), rollback (§13), garde CI à adapter pour les pointeurs DVC |
 | 2026-12-17 | 0.11 | Phase 11 : MLflow local, Model Registry, alias `candidate` / `champion` ; v1 = champion (§9) ; le bundle servi porte `model_version=v1`, `mlflow_run_id` et `registry` |
 | 2026-12-17 | 0.10 | Phase 10 : DVC en place (§8) ; `metadata.json` porte `dvc_hash` (md5 DVC des données d'entraînement) ; le remote S3 reste à brancher par Imane |

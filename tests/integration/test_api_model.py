@@ -118,7 +118,9 @@ def test_damaged_bundle_is_never_served(bundle_copy, damage, reason) -> None:
             assert response.status_code == 503
             assert response.json()["error"] == "model_not_ready"
             assert response.headers["Retry-After"] == "30"
-        assert "model_loaded 0.0" in client.get("/metrics").text
+        metrics = client.get("/metrics").text
+        assert "model_loaded 0.0" in metrics
+        assert 'prediction_failures_total{reason="model_not_ready"} 1.0' in metrics
         info = client.get("/system/info").json()["model"]
         assert info["ready"] is False and reason in info["load_error"]
 

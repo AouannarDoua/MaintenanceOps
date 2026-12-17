@@ -115,6 +115,8 @@ export interface ModelCard {
     dvc_hash: string | null;
     mlflow_run_id: string | null;
     validation_set_sha256: string | null;
+    registered_model?: string | null;
+    registry_version?: string | null;
   };
   runtime?: { python_version: string | null; library_versions: Record<string, string | null> };
   promotion_policy?: {

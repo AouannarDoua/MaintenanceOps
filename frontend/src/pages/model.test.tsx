@@ -97,6 +97,33 @@ describe("Model Performance page", () => {
 });
 
 describe("Model Information page", () => {
+  it("shows the registry, DVC and MLflow identifiers of a registered release", async () => {
+    server.use(
+      http.get(api("/model-card"), () =>
+        HttpResponse.json({
+          ...modelCardFixture,
+          model_version: "v1",
+          model_version_source: "registry",
+          traceability: {
+            ...modelCardFixture.traceability,
+            dvc_hash: "e56f12fd07a3d5a03afd3fb87c0145bc",
+            mlflow_run_id: "b6e5eb93fd2c40d592217c81eba7a86a",
+            registered_model: "maintenanceops-failure-classifier",
+            registry_version: "1",
+          },
+        }),
+      ),
+    );
+    renderRoute("/model");
+    const trace = await screen.findByRole("region", { name: "Traceability" });
+    expect(within(trace).getByText("e56f12fd07a3d5a03afd3fb87c0145bc")).toBeInTheDocument();
+    expect(within(trace).getByText("b6e5eb93fd2c40d592217c81eba7a86a")).toBeInTheDocument();
+    expect(
+      within(trace).getByText("maintenanceops-failure-classifier, version 1"),
+    ).toBeInTheDocument();
+    expect(within(trace).queryByText("Not recorded for this artifact")).not.toBeInTheDocument();
+  });
+
   it("shows the Model Card of the loaded model", async () => {
     renderRoute("/model");
     const identity = await screen.findByRole("region", { name: "Identity" });
@@ -110,6 +137,7 @@ describe("Model Information page", () => {
     const trace = screen.getByRole("region", { name: "Traceability" });
     expect(within(trace).getByText("c".repeat(40))).toBeInTheDocument();
     expect(within(trace).getAllByText("Not recorded for this artifact")).toHaveLength(2);
+    expect(within(trace).getByText("Not a registered release")).toBeInTheDocument();
     expect(screen.getByText("temp_diff, power_w, strain")).toBeInTheDocument();
     expect(screen.getByText("Synthetic data.")).toBeInTheDocument();
     expect(screen.getByText("No promotion policy in this bundle.")).toBeInTheDocument();
