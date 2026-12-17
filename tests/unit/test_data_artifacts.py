@@ -73,9 +73,20 @@ def test_real_files_contain_no_leakage_column() -> None:
 
 
 @pytest.mark.skipif(not (TRAIN_DIR / "manifest.json").exists(), reason="training set not built")
-def test_active_training_set_is_d1() -> None:
+def test_active_training_set_is_exactly_its_declared_composition() -> None:
+    """D1 (phase 2) or D2 (scenario A): always the union of frozen training pools only."""
+    from ml.build_training_set import COMPOSITION
+
     manifest = json.loads((TRAIN_DIR / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["dataset_version"] == "D1"
+    version = manifest["dataset_version"]
+    assert version in COMPOSITION
+    assert manifest["composition"] == list(COMPOSITION[version])
     assert sha256(TRAIN_DIR / "train.csv") == manifest["sha256"]
-    train_ids = set(pd.read_csv(TRAIN_DIR / "train.csv")["udi"])
-    assert train_ids == set(pd.read_csv(SPLITS_DIR / "train_pool_d1.csv")["udi"])
+    train_ids = pd.read_csv(TRAIN_DIR / "train.csv")["udi"]
+    assert train_ids.is_unique
+    expected = set()
+    for pool in COMPOSITION[version]:
+        expected |= set(pd.read_csv(SPLITS_DIR / f"{pool}.csv")["udi"])
+    assert set(train_ids) == expected
+    for held_out in ("validation", "test"):
+        assert not set(train_ids) & set(pd.read_csv(SPLITS_DIR / f"{held_out}.csv")["udi"])
