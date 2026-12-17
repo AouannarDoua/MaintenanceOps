@@ -1,7 +1,7 @@
 # DevOps Handoff — contrat d'intégration ML & MLOps ↔ DevOps & Cloud
 
 > **Auteure** : Doua (application web, ML & MLOps) · **Destinataire** : Imane (DevOps & Cloud)
-> **Version** : 0.11 (phase 11, 2026-12-17), document **vivant** mis à jour à chaque phase.
+> **Version** : 0.12 (phase 12, 2026-12-17), document **vivant** mis à jour à chaque phase.
 >
 > **Répartition révisée le 2026-12-17** : Doua réalise toute l'application web (frontend React + backend FastAPI), le ML et le MLOps. Imane réalise le DevOps & Cloud (CI/CD, Playwright, SonarQube Cloud, Docker, registre, Terraform/AWS, K3s, déploiement, smoke tests en pipeline, rollback, Prometheus/Grafana/Alertmanager). Ce document décrit **ce dont l'application a besoin** ; l'infrastructure reste entièrement à Imane.
 
@@ -388,20 +388,17 @@ Modèle enregistré : `maintenanceops-failure-classifier`. Alias utilisés : `ca
 
 **Livré en phase 11 (local)** : `ml/tracking.py` et un serveur MLflow local (`sqlite:///var/mlflow/mlflow.db`, artefacts dans `var/mlflow/artifacts`, port 5000 ; commande dans [MLFLOW.md](MLFLOW.md)). La version 1 (C1/D1, artefact `b08daf0e…`, run `b6e5eb93fd2c40d592217c81eba7a86a`) est `champion`. Pour passer au serveur partagé : définir `MLFLOW_TRACKING_URI` (et, si besoin, `MLFLOW_TRACKING_USERNAME` / `MLFLOW_TRACKING_PASSWORD`), puis **ré-enregistrer le champion** par un cycle CT sur l'état courant (`python -m ml.ct run --force`), car l'historique local n'est pas migré automatiquement.
 
-## 10. Contrat CT → CD 🟡 (implémentation en phase 12)
+## 10. Contrat CT → CD ✅ côté CT (phase 12) ; CD à brancher par Imane
 
-- Le CD d'Imane est un **reusable workflow** (`on: workflow_call`). Le CT l'appelle uniquement si `promotion_status == accepted`.
-- **Entrées** : `model_version` (ex. `v3`), `mlflow_run_id`, `bundle_s3_uri`, `bundle_sha256`, `git_sha` (40 caractères).
-- **Sorties** : `image_digest`, `deploy_status`.
-- **Le CD doit** :
-  1. Vérifier le sha256 du bundle.
-  2. Vérifier le tag MLflow `promotion_status=accepted`.
-  3. Construire l'image tag `model-vN-<sha7>`.
-  4. Déployer.
-  5. Exécuter `scripts/smoke_test.py --expected-version vN`.
-  6. Faire un rollback en cas d'échec.
-- `concurrency: production-deploy` est partagé par tous les jobs de déploiement.
-- Si un commit ne modifie que du code applicatif, le CI/CD d'Imane construit l'image avec le bundle du **champion** actuel, **jamais** avec « latest ».
+Détails, exemple réel et garanties : [CONTINUOUS_TRAINING.md §5](CONTINUOUS_TRAINING.md).
+
+- Workflow CT : [`.github/workflows/ct.yml`](../.github/workflows/ct.yml), désactivé tant que la variable de dépôt `CT_ENABLED` ≠ `true`. Variables à créer : `CT_ENABLED`, `AWS_REGION`, `AWS_CT_ROLE_ARN`, `MLFLOW_TRACKING_URI`, `RELEASES_S3_URI` ; secrets si auth MLflow : `MLFLOW_TRACKING_USERNAME`, `MLFLOW_TRACKING_PASSWORD`. L'action `aws-actions/configure-aws-credentials@v5` est à épingler sur un SHA.
+- **Sorties du job `train-and-decide`** (= entrées du CD) : `status`, `model_version` (`vN`), `mlflow_run_id`, `bundle_s3_uri`, `bundle_manifest_sha256`, `artifact_sha256` ; `git_sha` = `github.sha`.
+- **Le CD doit** : vérifier le manifeste et chaque SHA-256 ; vérifier `promotion_status=accepted` sur la version MLflow ; construire l'image `model-vN-<sha7>` avec ce bundle ; déployer ; lancer `python scripts/smoke_test.py --api-url <svc> --expect-model-version vN --expect-sha256 <artifact_sha256> --check-metrics` ; rollback si échec ; sinon transmettre le rapport JSON au job `promote-champion` (`python -m ml.ct confirm --version N --smoke-report smoke.json`).
+- L'appel au CD (`uses: ./.github/workflows/cd.yml`) est en commentaire à la fin de `ct.yml` : un fichier `uses:` absent rendrait le workflow invalide. À décommenter quand le CD existe.
+- `concurrency: production-deploy` partagé par tous les jobs de déploiement ; le CT est lui-même en file (`ct-main`, jamais annulé).
+- Un commit qui ne touche que l'application (frontend, API) se déploie avec le bundle du **champion** actuel : `python -m ml.tracking fetch --alias champion --dst <dir>` (SHA-256 vérifié), **jamais** « latest ».
+- **À adapter dans le CI** (branche `feature/ci`) : la garde « aucun fichier dans `data/` ou `models/` » doit maintenant accepter les pointeurs `*.dvc` et les `manifest.json` / `split_manifest.json` committés en phase 10 (ils ne contiennent aucune ligne de données).
 
 ## 11. Métriques Prometheus 🟡 (implémentées en phase 5 ; complétées en phase 13)
 
@@ -460,9 +457,9 @@ python scripts/smoke_test.py --api-url http://<service-api>:8000 --check-metrics
 - La vérification de prédiction **écrit une ligne** dans l'historique ; `--skip-predict` l'évite.
 - Testé : 5 tests d'intégration contre un vrai serveur uvicorn (`tests/integration/test_smoke_test.py`) et exécution réelle à travers le build de production (`vite preview` + proxy `/api`) : 13/13 vérifications réussies ([docs/evidence/phase9/smoke_test_frontend_proxy.json](evidence/phase9/smoke_test_frontend_proxy.json)).
 
-## 13. Rollback ⏳ (phase 12)
+## 13. Rollback ✅ côté MLflow (phase 12) ; exécution par le CD
 
-En cas d'échec des smoke tests : `kubectl rollout undo` (Imane). L'alias `champion` **n'est pas modifié**, donc le modèle stable précédent reste la référence pour les comparaisons et les reconstructions d'image.
+En cas d'échec des smoke tests : `kubectl rollout undo` (Imane). L'alias `champion` **n'est pas modifié** (`ml.ct confirm` refuse un rapport en échec ou qui n'a pas vérifié la version et le SHA-256), donc le modèle stable précédent reste la référence pour les comparaisons et les reconstructions d'image. L'alias `candidate` reste sur la version refusée au déploiement, pour l'enquête ; le cycle suivant le remplace.
 
 ## 14. Traçabilité ✅
 
@@ -475,6 +472,7 @@ Le digest est enregistré comme tag de la version MLflow et comme annotation du 
 | Date | Version | Changement |
 |---|---|---|
 | 2026-12-16 | 0.1 | Création : contrats d'API, exécution, variables, S3/IAM, MLflow, CT→CD, métriques (provisoires) |
+| 2026-12-17 | 0.12 | Phase 12 : `ct.yml` (désactivé jusqu'à `CT_ENABLED`), contrat CT → CD réel (§10), rollback (§13), garde CI à adapter pour les pointeurs DVC |
 | 2026-12-17 | 0.11 | Phase 11 : MLflow local, Model Registry, alias `candidate` / `champion` ; v1 = champion (§9) ; le bundle servi porte `model_version=v1`, `mlflow_run_id` et `registry` |
 | 2026-12-17 | 0.10 | Phase 10 : DVC en place (§8) ; `metadata.json` porte `dvc_hash` (md5 DVC des données d'entraînement) ; le remote S3 reste à brancher par Imane |
 | 2026-12-17 | 0.9 | Phase 9 : `scripts/smoke_test.py` livré (§12, options réelles `--frontend-url`, `--api-url`, `--expect-model-version`, `--expect-sha256`, `--check-metrics`) ; tests frontend et couverture lcov (§7). Le frontend traite un 502/503/504 **sans enveloppe JSON** comme « API injoignable » : le proxy ne doit pas réécrire les 503 de l'API (qui portent l'enveloppe `model_not_ready`) |

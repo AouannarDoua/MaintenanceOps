@@ -1,0 +1,166 @@
+# Continuous Training (owner: Doua). Same commands as the local runs: python -m ml.ct ...
+#
+# Trigger: a push to main that changes data pointers, pipeline configuration or ML code.
+# Documentation, frontend or API-only changes do not retrain (paths filter below, and
+# `ml.ct` re-checks the changed files itself).
+#
+# STATUS: waiting for the DevOps integration (Imane). The job is skipped until the
+# repository variable CT_ENABLED is "true", which requires:
+#   vars.AWS_REGION, vars.AWS_CT_ROLE_ARN   OIDC role with read/write on the DVC prefix
+#                                           and write on releases/ (no access key stored)
+#   vars.MLFLOW_TRACKING_URI                shared MLflow server
+#   secrets.MLFLOW_TRACKING_USERNAME / _PASSWORD   if the server uses basic auth
+#   vars.RELEASES_S3_URI                    s3://<bucket>/releases
+#   a DVC remote "s3" committed in .dvc/config (docs/DVC.md section 4)
+# The CD workflow (owner: Imane) is called with the CT -> CD payload when a candidate is
+# accepted; the call is documented in docs/CONTINUOUS_TRAINING.md (section 5) and added
+# here once Imane's reusable workflow exists (a missing `uses:` file breaks the workflow).
+
+name: CT
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "data/**/*.dvc"
+      - "data/**/manifest.json"
+      - "params.yaml"
+      - "dvc.yaml"
+      - "ml/**"
+      - "requirements-ml.txt"
+      - ".github/workflows/ct.yml"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Retrain even if no data / config / ML code changed"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write   # OIDC to AWS, no stored key
+
+concurrency:
+  group: ct-main
+  cancel-in-progress: false   # queued, never cancelled mid-training
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONUNBUFFERED: "1"
+  PYTHONIOENCODING: utf-8
+  MPLBACKEND: Agg
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+
+jobs:
+  train-and-decide:
+    name: train-and-decide
+    if: vars.CT_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      status: ${{ steps.ct.outputs.status }}
+      model_version: ${{ steps.ct.outputs.model_version }}
+      mlflow_run_id: ${{ steps.ct.outputs.mlflow_run_id }}
+      bundle_s3_uri: ${{ steps.ct.outputs.bundle_s3_uri }}
+      bundle_manifest_sha256: ${{ steps.ct.outputs.bundle_manifest_sha256 }}
+      artifact_sha256: ${{ steps.ct.outputs.artifact_sha256 }}
+
+    steps:
+      - name: Check out the repository (full history for change detection)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python (version from .python-version)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install pinned dependencies (training + tests)
+        run: |
+          python -m pip install -r requirements-ml.txt -r requirements-dev.txt
+          python -m pip check
+
+      # TODO(DevOps): pin to a commit SHA like the other actions.
+      - name: AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_CT_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Pull data and pipeline outputs (DVC)
+        run: python -m dvc pull
+
+      - name: CT cycle (detect, dvc repro, tests, benchmark, MLflow, policy, release)
+        id: ct
+        env:
+          MLFLOW_TRACKING_URI: ${{ vars.MLFLOW_TRACKING_URI }}
+          MLFLOW_TRACKING_USERNAME: ${{ secrets.MLFLOW_TRACKING_USERNAME }}
+          MLFLOW_TRACKING_PASSWORD: ${{ secrets.MLFLOW_TRACKING_PASSWORD }}
+          BASE: ${{ github.event.before }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          args=()
+          if [ "$FORCE" = "true" ]; then args+=(--force); fi
+          if [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ]; then
+            args+=(--base "$BASE")
+          else
+            args+=(--force)
+          fi
+          python -m ml.ct run "${args[@]}"
+          summary=$(ls -d var/ct/*/ | tail -n 1)summary.json
+          python - "$summary" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, sys
+          s = json.load(open(sys.argv[1], encoding="utf-8"))
+          release = s.get("release") or {}
+          print(f"status={s['status']}")
+          for key in ("model_version", "mlflow_run_id", "bundle_manifest_sha256", "artifact_sha256"):
+              print(f"{key}={release.get(key, '')}")
+          PY
+          echo "summary=$summary" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the accepted release bundle (S3 releases/vN)
+        if: steps.ct.outputs.status == 'accepted'
+        id: publish
+        env:
+          RELEASES_S3_URI: ${{ vars.RELEASES_S3_URI }}
+          VERSION: ${{ steps.ct.outputs.model_version }}
+        run: |
+          aws s3 cp --recursive "var/releases/$VERSION" "$RELEASES_S3_URI/$VERSION/"
+          echo "bundle_s3_uri=$RELEASES_S3_URI/$VERSION/" >> "$GITHUB_OUTPUT"
+
+      - name: Push new DVC objects (pipeline outputs)
+        run: python -m dvc push
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## CT cycle: ${{ steps.ct.outputs.status }}"
+            echo '```json'
+            cat "${{ steps.ct.outputs.summary }}" 2>/dev/null || echo "{}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload CT reports (summary, decision, benchmark, pytest)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ct-reports
+          path: var/ct/
+          retention-days: 30
+          if-no-files-found: warn
+
+  # deploy:   (added when Imane's reusable CD workflow exists, see the header)
+  #   needs: train-and-decide
+  #   if: needs.train-and-decide.outputs.status == 'accepted'
+  #   uses: ./.github/workflows/cd.yml
+  #   with: { model_version, mlflow_run_id, bundle_s3_uri, bundle_sha256, git_sha }
+  #   secrets: inherit
+  #
+  # promote-champion:   needs: deploy, if: needs.deploy.outputs.deploy_status == 'success'
+  #   downloads the smoke report of that deployment and runs
+  #   python -m ml.ct confirm --version <N> --smoke-report smoke.json
