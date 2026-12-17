@@ -50,6 +50,49 @@ def make_raw_frame(n_rows: int = 1000, failure_rate: float = 0.1, seed: int = 0)
 
 
 @pytest.fixture
+def workspace(tmp_path: Path) -> dict[str, Path]:
+    """Prepared train/validation CSVs, a D1 manifest and a fast params.yaml (15 trees)."""
+    import yaml
+
+    from ml.io_utils import write_json
+    from ml.prepare_data import clean_raw, write_csv
+
+    frame = clean_raw(make_raw_frame(n_rows=800, seed=11))
+    write_csv(frame.iloc[:600], tmp_path / "train.csv")
+    write_csv(frame.iloc[600:], tmp_path / "validation.csv")
+    write_json(tmp_path / "manifest.json", {"dataset_version": "D1", "sha256": "abc", "rows": 600})
+    params = yaml.safe_load((REPO_ROOT / "params.yaml").read_text(encoding="utf-8"))
+    params["model"]["n_estimators"] = 15
+    (tmp_path / "params.yaml").write_text(yaml.safe_dump(params), encoding="utf-8")
+    return {
+        "root": tmp_path,
+        "train": tmp_path / "train.csv",
+        "validation": tmp_path / "validation.csv",
+        "params": tmp_path / "params.yaml",
+    }
+
+
+def run_train(ws: dict[str, Path], output: str = "models") -> dict:
+    """Train on the workspace data into ``ws['root'] / output``."""
+    from ml import train
+
+    return train.train(
+        train_csv=ws["train"],
+        manifest_path=ws["root"] / "manifest.json",
+        output_dir=ws["root"] / output,
+        params_path=ws["params"],
+        repo_root=ws["root"],
+    )
+
+
+@pytest.fixture
+def trained(workspace: dict[str, Path]) -> dict[str, Path]:
+    """The workspace plus a trained model in ``models/``."""
+    run_train(workspace)
+    return {**workspace, "models": workspace["root"] / "models"}
+
+
+@pytest.fixture
 def raw_frame() -> pd.DataFrame:
     """A valid synthetic raw frame (1,000 rows, ~10% failures)."""
     return make_raw_frame()

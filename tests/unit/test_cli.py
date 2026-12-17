@@ -7,10 +7,14 @@ import pandas as pd
 import pytest
 
 from ml import (
+    benchmark,
     build_training_set,
     compare_models,
     download_data,
+    evaluate,
+    evaluation_study,
     prepare_data,
+    promotion,
     split_data,
     train,
     validate_data,
@@ -93,6 +97,14 @@ def test_download_cli(tmp_path: Path, monkeypatch) -> None:
     assert output.read_bytes() == CSV
 
 
+def test_evaluate_cli(trained, tmp_path: Path, monkeypatch) -> None:
+    args = ["--model-dir", str(trained["models"]), "--validation", str(trained["validation"])]
+    assert (
+        run_main(monkeypatch, evaluate, *args, "--metrics-dir", str(tmp_path), "--no-figures") == 0
+    )
+    assert (tmp_path / "validation.json").exists()
+
+
 def test_train_cli(tmp_path: Path, raw_csv: Path, monkeypatch) -> None:
     splits, train_dir, out = tmp_path / "splits", tmp_path / "train", tmp_path / "models"
     split_data.create_splits(raw_csv=raw_csv, output_dir=splits)
@@ -113,6 +125,10 @@ def test_train_cli(tmp_path: Path, raw_csv: Path, monkeypatch) -> None:
         download_data,
         train,
         compare_models,
+        evaluate,
+        evaluation_study,
+        benchmark,
+        promotion,
     ],
 )
 def test_cli_help(module, monkeypatch, capsys) -> None:

@@ -1,32 +1,50 @@
-# Model promotion policy (versioned).
-# Rule validated on 2026-12-16: non-regression with tolerance versus the champion,
-# plus absolute minimum thresholds and resource limits.
+# Model promotion policy (versioned, FROZEN).
 #
-# STATUS: draft. Absolute thresholds and resource limits are left null on purpose:
-# they will be fixed from the first real experiments (phase 4) and frozen BEFORE
-# demo scenarios A and B. Once frozen, `status` becomes `frozen` and the values
-# must not be changed to force a promotion.
+# Frozen on 2026-12-17 at the end of phase 4, BEFORE demo scenarios A (D2) and B (C2),
+# from the real phase 4 measurements of champion C1 (reports/metrics/evaluation_study.json,
+# reports/benchmark/benchmark_local_windows.json). Justification of every value:
+# docs/MODEL_SELECTION.md, section "Promotion policy".
 #
-# All candidates are compared on the same frozen validation set.
-# The test set is never used here.
+# Rules:
+# * Values are NEVER changed to make a candidate pass. A change requires a new
+#   policy_version, a written reason and must not be made between a candidate's
+#   evaluation and its promotion decision. tests/unit/test_promotion.py pins them.
+# * All candidates are evaluated on the same frozen validation set, at the same
+#   decision threshold. The test set is never used here.
+# * A candidate is promoted only if EVERY check passes (logical AND).
 
-status: draft
+policy_version: 1
+status: frozen
+frozen_on: "2026-12-17"
+frozen_before: [scenario_A, scenario_B]
 
-prerequisites:
-  data_validation_passed: true
-  pipeline_tests_passed: true
+evaluation:
+  dataset: validation
+  decision_threshold: 0.5   # versioned in models/metadata.json; same for every candidate
 
-absolute_thresholds:      # candidate metric >= threshold (validation set)
-  f1_macro: null
-  recall_failure: null
-  average_precision: null
+gates:
+  data_validation_passed: true   # every data validation report of the run has passed=true
+  tests_passed: true             # pytest succeeded in the same workflow run
+  min_test_coverage: 0.90        # coverage.xml line-rate
 
-non_regression_tolerance: # candidate >= champion - tolerance (proposed values)
-  f1_macro: 0.01
-  recall_failure: 0.02    # ~1 missed failure out of ~50 in validation
-  average_precision: 0.01
+# Minimum quality, whatever the champion (also used for the very first model).
+# = lower bound of the 95% stratified-bootstrap interval of C1, rounded down to 0.05.
+absolute_thresholds:
+  f1_macro: 0.70
+  recall_failure: 0.70
+  average_precision: 0.70
 
-resource_limits:          # measured by ml/benchmark.py in the CT workflow
-  max_artifact_size_mb: null
-  max_inference_p95_ms: null
-  max_inference_peak_memory_mb: null
+# candidate >= champion - tolerance, on the same validation set.
+non_regression_tolerance:
+  f1_macro: 0.01             # ~ 1/2 bootstrap SD of C1 (0.021)
+  recall_failure: 0.02       # = 1 additional missed failure out of 51 (1/51 = 0.0196)
+  average_precision: 0.025   # ~ 1/2 bootstrap SD of C1 (0.048)
+
+# Budgets for the serving pod, checked with ml/benchmark.py. Wide margins on purpose:
+# the CT runner is not the machine where they were measured.
+resource_limits:
+  max_artifact_size_mb: 25          # C1: 0.14 MB
+  max_training_seconds: 300         # C1: 0.23 s median (0.45 s in the slowest run)
+  max_cold_start_seconds: 30        # C1: 1.6-2.2 s median, 3.3 s max (imports dominate)
+  max_inference_p95_ms: 100         # C1: 7.2 ms p95 (33.6 ms in the slowest run), in-process
+  max_inference_peak_memory_mb: 300 # C1: 169 MiB peak (process RSS)

@@ -6,15 +6,13 @@ import joblib
 import numpy as np
 import pandas as pd
 import pytest
-import yaml
 
 from ml import compare_models, train
 from ml.features import FEATURES, TARGET
-from ml.io_utils import read_json, write_json
+from ml.io_utils import read_json
 from ml.metadata import build_metadata, git_state, sha256_file
-from ml.prepare_data import clean_raw, write_csv
 from ml.preprocess import split_features_target
-from tests.conftest import make_raw_frame
+from tests.conftest import run_train
 
 REQUIRED_METADATA = {
     "model_version",
@@ -34,26 +32,7 @@ REQUIRED_METADATA = {
 }
 
 
-@pytest.fixture
-def workspace(tmp_path: Path, repo_root: Path) -> dict[str, Path]:
-    frame = clean_raw(make_raw_frame(n_rows=800, seed=11))
-    write_csv(frame.iloc[:600], tmp_path / "train.csv")
-    write_csv(frame.iloc[600:], tmp_path / "validation.csv")
-    write_json(tmp_path / "manifest.json", {"dataset_version": "D1", "sha256": "abc", "rows": 600})
-    params = yaml.safe_load((repo_root / "params.yaml").read_text(encoding="utf-8"))
-    params["model"]["n_estimators"] = 15
-    (tmp_path / "params.yaml").write_text(yaml.safe_dump(params), encoding="utf-8")
-    return {"root": tmp_path, "train": tmp_path / "train.csv", "params": tmp_path / "params.yaml"}
-
-
-def run_train(ws: dict[str, Path], output: str = "models") -> dict:
-    return train.train(
-        train_csv=ws["train"],
-        manifest_path=ws["root"] / "manifest.json",
-        output_dir=ws["root"] / output,
-        params_path=ws["params"],
-        repo_root=ws["root"],
-    )
+# `workspace` fixture and `run_train` helper: tests/conftest.py
 
 
 def test_train_writes_artifact_and_metadata(workspace) -> None:

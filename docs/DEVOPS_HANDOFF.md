@@ -1,7 +1,7 @@
 # DevOps Handoff — contrat d'intégration ML & MLOps ↔ DevOps & Cloud
 
 > **Auteure** : Doua (ML & MLOps) · **Destinataire** : Imane (DevOps & Cloud)
-> **Version** : 0.1 (phase 1, 2026-12-16), document **vivant** mis à jour à chaque phase.
+> **Version** : 0.4 (phase 4, 2026-12-17), document **vivant** mis à jour à chaque phase.
 
 Ce document permet à Imane de commencer sa partie **sans attendre** la fin de la partie ML. Chaque section est marquée :
 
@@ -29,7 +29,7 @@ Résumé : le frontend (Imane) appelle l'API FastAPI (Doua). L'API sert un modè
 | Dépendances de l'image | `requirements.txt` **uniquement** (sans DVC, MLflow, XGBoost ni outils de test) |
 | Commande | `uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1` |
 | Port | **8000** (TCP) |
-| Workers | **1 par conteneur** ; on monte en charge avec des réplicas K8s, car `prometheus_client` ne gère pas le multi-workers sans configuration spéciale |
+| Workers | **1 par conteneur** ; on monte en charge avec des réplicas K8s (voir §6, justifié par les mesures de la phase 4) |
 | Utilisateur | Non-root recommandé ; l'application n'écrit rien sur le disque |
 | Répertoire de travail | La racine du dépôt copiée dans l'image (`/app`) |
 
@@ -41,6 +41,7 @@ Résumé : le frontend (Imane) appelle l'API FastAPI (Doua). L'API sert un modè
 | `LOG_LEVEL` | `INFO` | Niveau des logs (JSON structurés sur stdout) |
 | `MODEL_DIR` | `models` | Dossier contenant `model.joblib` et `metadata.json` |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | Origines du frontend autorisées, séparées par des virgules. **Imane : me donner l'URL finale du frontend** |
+| `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS` | non définies | **À fixer à `1` dans le Deployment.** Sans elles, numpy/scikit-learn créent des pools de threads de la taille de l'**hôte** (24 threads mesurés sur le PC de dev), sans tenir compte de la limite CPU du conteneur. Précaution : le gain de latence n'a **pas** été démontré localement (§6) |
 
 Le modèle est **immuable dans l'image** : `MODEL_DIR/model.joblib` et `MODEL_DIR/metadata.json` (chemin conseillé dans l'image : `/app/models/`). Aucun téléchargement de modèle au démarrage.
 
@@ -55,7 +56,17 @@ Le modèle est **immuable dans l'image** : `MODEL_DIR/model.joblib` et `MODEL_DI
 
 À exclure (`.dockerignore`) : `.venv/`, `data/`, `notebooks/`, `reports/`, `tests/`, `.git/`, `mlruns/`, `.env`.
 
-Artefact C1 actuel (phase 3, avant promotion) : 144 Ko. Les mesures de mémoire et de latence viendront en phase 4.
+### Dépendances nécessaires à l'inférence ✅ (vérifiées en phase 4)
+
+| Nécessaire (`requirements.txt`) | **Pas** nécessaire dans l'image |
+|---|---|
+| `scikit-learn==1.10.0` (tire `scipy`, `threadpoolctl`), `numpy==2.5.5`, `pandas==3.1.2`, `joblib==1.6.0` : chargement et exécution du pipeline | `xgboost` (le modèle servi est une RandomForest) |
+| `fastapi`, `uvicorn`, `pydantic`, `pydantic-settings` : API | `mlflow`, `dvc` (le modèle est copié dans l'image au build) |
+| `prometheus-client` : `/metrics` | `matplotlib`, `psutil` (rapports et benchmark uniquement), `pytest`, `ruff` |
+
+Le package `ml/` importe seulement numpy, pandas et scikit-learn quand on charge le modèle : `ml/plots.py` (matplotlib) et `ml/benchmark.py` (psutil) ne sont **jamais** importés par l'API.
+
+Artefact C1 mesuré en phase 4 : `model.joblib` = **144 494 octets**, `metadata.json` = **1 411 octets**.
 
 ## 3. Routes API ✅
 
@@ -144,34 +155,96 @@ Les valeurs ci-dessus sont des **exemples de forme** ; les valeurs réelles prov
 
 Un fichier d'exemples de requêtes valides et invalides sera fourni dans `examples/` (phase 5).
 
-## 5. Sondes Kubernetes 🟡
+## 5. Sondes Kubernetes 🟡 (délais dérivés des mesures de phase 4 ; à confirmer dans le cluster)
+
+Mesuré en local (Windows, processus neuf, médiane de 5) : démarrage jusqu'au « modèle prêt » en **1,6 à 2,2 s**, **3,3 s** au maximum. L'import des bibliothèques en représente presque tout ; `joblib.load` ne prend que **13 ms**. Une petite instance (vCPU partagé, disque EBS) peut être plusieurs fois plus lente. On prévoit donc une marge large, cohérente avec le budget `max_cold_start_seconds: 30` de la politique de promotion.
 
 ```yaml
-livenessProbe:
-  httpGet: { path: /health, port: 8000 }
-  initialDelaySeconds: 10
-  periodSeconds: 15
-  failureThreshold: 3
+startupProbe:                 # protects the slow first start, then hands over
+  httpGet: { path: /ready, port: 8000 }
+  periodSeconds: 2
+  failureThreshold: 15        # up to 30 s to become ready
 readinessProbe:
   httpGet: { path: /ready, port: 8000 }
-  initialDelaySeconds: 5
   periodSeconds: 10
   failureThreshold: 3
+livenessProbe:
+  httpGet: { path: /health, port: 8000 }
+  periodSeconds: 15
+  failureThreshold: 3
+  timeoutSeconds: 2           # a prediction takes 6-34 ms locally; /health does not predict
 ```
 
-Les délais seront ajustés sur le temps de démarrage **mesuré** (phase 4).
+## 6. Ressources CPU / mémoire 🟡 (mesures locales réelles ; à vérifier dans le cluster)
 
-## 6. Ressources CPU / mémoire 🟡 (mesures réelles en phase 4)
+### 6.1 Mesures réelles (phase 4)
 
-Estimation **provisoire, non mesurée** :
+Source : `python -m ml.benchmark`, rapport `reports/benchmark/benchmark_local_windows.json` et 3 répétitions dans `reports/benchmark/runs/`.
+
+**Machine** : Intel Core i7-12850HX (16 cœurs physiques, 24 logiques, CPU hybride P/E), 31,7 Gio de RAM, Windows 11, Python 3.12.10, sur secteur. D'autres applications tournaient (CPU système de 9 à 17 % au démarrage).
+
+| Mesure | Valeur | Protocole |
+|---|---|---|
+| Entraînement C1 (4 900 lignes) | 0,23 s (médiane) ; 0,45 s lors d'une exécution lente | 1 échauffement + 5 répétitions |
+| Démarrage à froid (imports + chargement) | 1,62 à 1,73 s (médiane), 3,3 s au maximum | 5 processus neufs par exécution |
+| `joblib.load` seul | 12 à 13 ms | idem |
+| Mémoire : interpréteur seul | 17 Mio | RSS d'un processus neuf |
+| Mémoire : bibliothèques importées | 162 Mio | numpy + pandas + scikit-learn (+ scipy) |
+| Mémoire : **modèle chargé, au repos** | **164 Mio** | le modèle lui-même ajoute environ 2 Mio |
+| Mémoire : pic pendant le chargement | 165 Mio | `peak_wset` Windows |
+| Mémoire : **pic pendant l'inférence** | **169 Mio** | après 200 prédictions unitaires + 1 lot de 1 500 lignes |
+| Latence unitaire p50 / p95 / p99 | **6,1 / 7,2 / 7,9 ms** (4 exécutions stables : p95 de 7,1 à 7,3) | 100 appels d'échauffement + 5 × 400 appels ; dict → DataFrame d'une ligne → `predict_proba` |
+| Latence au **pire** observé | p50 22,9 / p95 33,6 / p99 38,6 ms | 1re exécution, machine 3 à 4 fois plus lente (entraînement compris) ; cause non établie (cœurs E, gestion d'énergie ?) |
+| Débit séquentiel (1 thread) | 157 à 164 prédictions/s (45/s au pire) | 1 / latence moyenne |
+| Débit par lot | environ 150 000 lignes/s | `predict_proba` sur 1 500 lignes |
+| CPU pendant les prédictions | **100 % d'un cœur** | temps CPU du processus / temps réel |
+
+Décomposition d'un appel unitaire (≈ 15 ms au moment de la mesure) : RandomForest ≈ 55 %, `ColumnTransformer` ≈ 27 %, variables physiques ≈ 7 %, création du DataFrame < 1 %. Le coût est **fixe par appel** : un lot de 1 500 lignes coûte à peine plus qu'une seule ligne.
+
+**Ces chiffres ne sont PAS des mesures Docker ou Kubernetes.** Ils ne comprennent ni HTTP, ni Uvicorn, ni FastAPI, ni la validation Pydantic, ni les limites cgroup. Ils mesurent le coût du modèle seul, sur un CPU de bureau rapide. Les mesures du conteneur et du pod (`docker stats`, `kubectl top pod`, latences `/metrics`) restent à faire en phase d'intégration, sur la vraie instance.
+
+### 6.2 Pod FastAPI : requests et limits proposées
 
 ```yaml
 resources:
-  requests: { cpu: 100m, memory: 256Mi }
-  limits:   { cpu: 500m, memory: 512Mi }
+  requests: { cpu: 250m,  memory: 256Mi }
+  limits:   { cpu: 1000m, memory: 512Mi }
 ```
 
-Ces valeurs seront remplacées par des valeurs dérivées des mesures du benchmark : mémoire au repos et en inférence, latences p50 et p95.
+| Valeur | Justification |
+|---|---|
+| `memory request 256Mi` | 164 Mio mesurés au repos (modèle chargé), plus FastAPI, Uvicorn et Prometheus, **estimés** à +30 à 60 Mio (à mesurer en phase 5) : environ 200 à 230 Mio |
+| `memory limit 512Mi` | Environ 2 fois le pic estimé. Marge pour un modèle plus gros (C2 a des arbres plus profonds) et pour les pics de requêtes. Le budget de la politique de promotion est de 300 Mio de pic mesuré |
+| `cpu request 250m` | Charge de démonstration faible. Une prédiction occupe un cœur à 100 % pendant 6 à 34 ms |
+| `cpu limit 1000m` | **Pas en dessous d'un cœur** : avec 250m, la limitation CFS étalerait une prédiction de 34 ms CPU sur plus de 100 ms de temps réel. Un worker Python n'utilise de toute façon qu'un seul cœur (GIL) |
+
+### 6.3 Nombre de workers Uvicorn : **1 par pod**
+
+- L'inférence est **liée au CPU et mono-thread** (100 % d'un cœur mesuré) : avec le GIL, un worker Python n'exploite qu'un seul cœur à la fois.
+- Chaque worker supplémentaire **duplique** les 164 Mio (bibliothèques et modèle). Deux workers demanderaient environ 400 Mio par pod.
+- Avec plusieurs workers, `prometheus_client` exige le mode multiprocess (`PROMETHEUS_MULTIPROC_DIR`), et les compteurs par processus deviennent plus délicats.
+- Pour monter en charge, **augmenter les réplicas** du Deployment, avec un réplica par cœur disponible. Pour la démo, 1 réplica suffit ; 2 si la mémoire du nœud le permet (rolling update sans coupure).
+- Le endpoint `/predict` sera une fonction **synchrone** (`def`, pas `async def`). FastAPI l'exécute alors dans son pool de threads, sans bloquer la boucle d'événements (phase 5).
+
+### 6.4 Estimation prudente de toute la pile sur un seul nœud K3s (**non mesurée**)
+
+| Composant | Mémoire (estimation) | CPU au repos | Remarque |
+|---|---|---|---|
+| Système (Ubuntu) + containerd | 300 à 500 Mio | faible | |
+| K3s server (API server, scheduler, kine/SQLite, CoreDNS, Traefik, metrics-server) | 500 à 900 Mio | 0,1 à 0,3 vCPU | Le plan de contrôle consomme en continu |
+| API FastAPI (1 à 2 réplicas) | 256 à 512 Mio (requests) | 0,25 à 0,5 | **mesuré localement** : 164 à 169 Mio par processus |
+| Serveur MLflow 3.18 (+ SQLite sur PVC) | 300 à 600 Mio | faible | Ses workers gunicorn multiplient la mémoire |
+| Prometheus (scrape 15 s, rétention courte) | 300 à 600 Mio | faible | Grandit avec la rétention et le nombre de séries |
+| Grafana | 150 à 300 Mio | faible | |
+| **Total** | **environ 1,8 à 3,4 Gio** | | **sans compter** les pics de déploiement (deux pods API pendant un rolling update) |
+
+**Conclusions prudentes, à vérifier :**
+- Une instance à **2 Gio** de RAM (classe t3.small) est **très probablement insuffisante** : le total estimé atteint ou dépasse 2 Gio avant même les pics.
+- **4 Gio** (classe t3.medium) paraît le **minimum plausible**, avec peu de marge. **8 Gio** (classe t3.large) serait confortable.
+- Ces chiffres sont des **ordres de grandeur, non mesurés**. Avant de choisir l'instance, il faut **déployer, puis mesurer** avec `kubectl top nodes`, `kubectl top pods -A` et `free -m`, au repos puis pendant un test de charge.
+- L'entraînement du CT tourne sur le runner GitHub Actions, **pas** sur l'instance EC2 : il n'ajoute aucune charge au cluster.
+- Les instances t3 fonctionnent avec des crédits CPU : un test de charge prolongé peut épuiser ces crédits et fausser les mesures.
+- Disque : prévoir au moins 20 Gio (gp3). Il faut stocker les images (python 3.12 slim + scikit-learn, taille **à mesurer** au build) et les données de Prometheus.
 
 ## 7. Tests et couverture ✅ (commandes) / ⏳ (suites complètes en phase 6)
 
@@ -198,7 +271,7 @@ python scripts/check_env.py   # functional environment check
 - **Authentification CI : GitHub Actions OIDC** (`aws-actions/configure-aws-credentials`, `permissions: id-token: write`). Le trust est limité au dépôt et à la branche `main` (`token.actions.githubusercontent.com:sub = repo:<owner>/MaintenanceOps:ref:refs/heads/main`). **Aucune clé d'accès** n'est stockée dans GitHub.
 - Deux rôles à privilèges minimaux : `maintenanceops-ct` et `maintenanceops-cd`.
 - Bucket : chiffrement SSE-S3, blocage de l'accès public, versioning activé (protection des releases).
-- Volume des données **mesuré** en phase 2 : 1,10 Mo au total (1 096 378 octets : fichier brut de 0,52 Mo, quatre partitions, D1 et manifestes). Les artefacts de modèle seront mesurés en phase 4. Total attendu : quelques dizaines de Mo.
+- Volume des données **mesuré** en phase 2 : 1,10 Mo au total (1 096 378 octets : fichier brut de 0,52 Mo, quatre partitions, D1 et manifestes). Artefacts de modèle **mesurés** en phase 4 : 146 Ko par version (`model.joblib` + `metadata.json`). Total attendu : quelques dizaines de Mo.
 - **En attente** : le nom du compte GitHub propriétaire (nécessaire au trust OIDC).
 
 ## 9. Besoins MLflow 🟡 (MLflow sur K3s, provisoire)
@@ -277,5 +350,6 @@ Le digest est enregistré comme tag de la version MLflow et comme annotation du 
 | Date | Version | Changement |
 |---|---|---|
 | 2026-12-16 | 0.1 | Création : contrats d'API, exécution, variables, S3/IAM, MLflow, CT→CD, métriques (provisoires) |
+| 2026-12-17 | 0.4 | Phase 4 : ressources mesurées (§6.1), requests/limits proposées (§6.2), 1 worker Uvicorn par pod (§6.3), estimation de la pile complète (§6.4), sondes dérivées du démarrage mesuré (§5), dépendances d'inférence (§2), variables `*_NUM_THREADS` |
 | 2026-12-17 | 0.3 | Phase 3 : contenu obligatoire de l'image Docker (§2, `ml/` requis pour charger le modèle), taille de l'artefact C1 |
 | 2026-12-17 | 0.2 | Phase 2 : bornes d'entrée de `/predict` fixées (§4) ; données décrites dans [DATA_CARD.md](DATA_CARD.md) ; volume DVC/S3 mesuré (§8) |

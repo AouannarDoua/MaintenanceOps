@@ -1,0 +1,235 @@
+{
+  "evaluated_on": "validation",
+  "validation_set_sha256": "4c5ce5eecb78a3a4b3fff88ff8a2b44a5c1f0c66f0202d0efeb7b30016a34c7a",
+  "artifact_sha256": "b08daf0ec92d35c00bfd9e3062db4ab26f7527c4b268d9402d87375f823486f0",
+  "config": "C1",
+  "dataset_version": "D1",
+  "decision_threshold": 0.5,
+  "metrics": {
+    "threshold": 0.5,
+    "n_samples": 1500,
+    "n_failures": 51,
+    "accuracy": 0.9566666666666667,
+    "balanced_accuracy": 0.8924410343847684,
+    "precision_failure": 0.42857142857142855,
+    "recall_failure": 0.8235294117647058,
+    "f1_failure": 0.5637583892617449,
+    "f1_macro": 0.7704796856866424,
+    "roc_auc": 0.9519952908699713,
+    "average_precision": 0.808719473472726,
+    "brier_score": 0.03701441371482708,
+    "confusion_matrix": {
+      "tn": 1393,
+      "fp": 56,
+      "fn": 9,
+      "tp": 42
+    }
+  },
+  "bootstrap": {
+    "f1_macro": {
+      "std": 0.020817098489489774,
+      "ci95_low": 0.7275900092146858,
+      "ci95_high": 0.81023251038525
+    },
+    "recall_failure": {
+      "std": 0.05322220255738758,
+      "ci95_low": 0.725,
+      "ci95_high": 0.9215686274509803
+    },
+    "precision_failure": {
+      "std": 0.03668657101024758,
+      "ci95_low": 0.3599912280701754,
+      "ci95_high": 0.5054945054945055
+    },
+    "average_precision": {
+      "std": 0.04799895638750092,
+      "ci95_low": 0.7144107681593684,
+      "ci95_high": 0.896842233544004
+    }
+  },
+  "threshold_sweep": [
+    {
+      "threshold": 0.1,
+      "precision_failure": 0.09284332688588008,
+      "recall_failure": 0.9411764705882353,
+      "f1_macro": 0.4874675685693106,
+      "fn": 3,
+      "fp": 469
+    },
+    {
+      "threshold": 0.15,
+      "precision_failure": 0.1359773371104816,
+      "recall_failure": 0.9411764705882353,
+      "f1_macro": 0.5594898472898138,
+      "fn": 3,
+      "fp": 305
+    },
+    {
+      "threshold": 0.2,
+      "precision_failure": 0.17153284671532848,
+      "recall_failure": 0.9215686274509803,
+      "f1_macro": 0.6014378145219267,
+      "fn": 4,
+      "fp": 227
+    },
+    {
+      "threshold": 0.25,
+      "precision_failure": 0.19658119658119658,
+      "recall_failure": 0.9019607843137255,
+      "f1_macro": 0.6258602306872153,
+      "fn": 5,
+      "fp": 188
+    },
+    {
+      "threshold": 0.3,
+      "precision_failure": 0.23232323232323232,
+      "recall_failure": 0.9019607843137255,
+      "f1_macro": 0.6562038776698944,
+      "fn": 5,
+      "fp": 152
+    },
+    {
+      "threshold": 0.35,
+      "precision_failure": 0.26011560693641617,
+      "recall_failure": 0.8823529411764706,
+      "f1_macro": 0.6767574104569782,
+      "fn": 6,
+      "fp": 128
+    },
+    {
+      "threshold": 0.4,
+      "precision_failure": 0.3055555555555556,
+      "recall_failure": 0.8627450980392157,
+      "f1_macro": 0.7065679418620595,
+      "fn": 7,
+      "fp": 100
+    },
+    {
+      "threshold": 0.45,
+      "precision_failure": 0.3467741935483871,
+      "recall_failure": 0.8431372549019608,
+      "f1_macro": 0.7299620733249053,
+      "fn": 8,
+      "fp": 81
+    },
+    {
+      "threshold": 0.5,
+      "precision_failure": 0.42857142857142855,
+      "recall_failure": 0.8235294117647058,
+      "f1_macro": 0.7704796856866424,
+      "fn": 9,
+      "fp": 56
+    },
+    {
+      "threshold": 0.55,
+      "precision_failure": 0.5540540540540541,
+      "recall_failure": 0.803921568627451,
+      "f1_macro": 0.8205217391304348,
+      "fn": 10,
+      "fp": 33
+    },
+    {
+      "threshold": 0.6,
+      "precision_failure": 0.6896551724137931,
+      "recall_failure": 0.7843137254901961,
+      "f1_macro": 0.861956911515967,
+      "fn": 11,
+      "fp": 18
+    },
+    {
+      "threshold": 0.65,
+      "precision_failure": 0.8478260869565217,
+      "recall_failure": 0.7647058823529411,
+      "f1_macro": 0.8987893789219116,
+      "fn": 12,
+      "fp": 7
+    },
+    {
+      "threshold": 0.7,
+      "precision_failure": 0.9069767441860465,
+      "recall_failure": 0.7647058823529411,
+      "f1_macro": 0.9121406920384824,
+      "fn": 12,
+      "fp": 4
+    },
+    {
+      "threshold": 0.75,
+      "precision_failure": 0.9024390243902439,
+      "recall_failure": 0.7254901960784313,
+      "f1_macro": 0.8990790024520064,
+      "fn": 14,
+      "fp": 4
+    },
+    {
+      "threshold": 0.8,
+      "precision_failure": 0.9142857142857143,
+      "recall_failure": 0.6274509803921569,
+      "f1_macro": 0.8683181433656286,
+      "fn": 19,
+      "fp": 3
+    },
+    {
+      "threshold": 0.85,
+      "precision_failure": 0.9310344827586207,
+      "recall_failure": 0.5294117647058824,
+      "f1_macro": 0.8330479452054795,
+      "fn": 24,
+      "fp": 2
+    },
+    {
+      "threshold": 0.9,
+      "precision_failure": 0.9473684210526315,
+      "recall_failure": 0.35294117647058826,
+      "f1_macro": 0.7513408093612872,
+      "fn": 33,
+      "fp": 1
+    }
+  ],
+  "calibration": {
+    "bins": [
+      {
+        "mean_predicted": 0.047890488114560974,
+        "observed_rate": 0.0
+      },
+      {
+        "mean_predicted": 0.05468952213159516,
+        "observed_rate": 0.006666666666666667
+      },
+      {
+        "mean_predicted": 0.05961651094328355,
+        "observed_rate": 0.0
+      },
+      {
+        "mean_predicted": 0.06450071655689875,
+        "observed_rate": 0.0
+      },
+      {
+        "mean_predicted": 0.06984696852537206,
+        "observed_rate": 0.006666666666666667
+      },
+      {
+        "mean_predicted": 0.07824805057433312,
+        "observed_rate": 0.0
+      },
+      {
+        "mean_predicted": 0.09874708881716002,
+        "observed_rate": 0.006666666666666667
+      },
+      {
+        "mean_predicted": 0.14230616623860345,
+        "observed_rate": 0.0
+      },
+      {
+        "mean_predicted": 0.2681272982710242,
+        "observed_rate": 0.02666666666666667
+      },
+      {
+        "mean_predicted": 0.6128687973277912,
+        "observed_rate": 0.29333333333333333
+      }
+    ],
+    "mean_predicted_score": 0.14968416075006227,
+    "observed_failure_rate": 0.034,
+    "brier_constant_prior": 0.032844000000000005
+  }
+}
