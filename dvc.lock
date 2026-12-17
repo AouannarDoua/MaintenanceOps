@@ -1,0 +1,169 @@
+schema: '2.0'
+stages:
+  validate:
+    cmd: python -m ml.validate_data --stage train
+    deps:
+    - path: data/splits/test.csv
+      hash: md5
+      md5: f495dbc57c158d6e8975764652609ca5
+      size: 57705
+    - path: data/splits/validation.csv
+      hash: md5
+      md5: 7855a7302280383fc14ab1e4e9e88880
+      size: 57628
+    - path: data/train/train.csv
+      hash: md5
+      md5: e56f12fd07a3d5a03afd3fb87c0145bc
+      size: 188170
+    - path: ml/features.py
+      hash: md5
+      md5: 3251610c3da9eccc0193856f93859365
+      size: 2779
+    - path: ml/validate_data.py
+      hash: md5
+      md5: 1b2b83f8c95eb7778a2fecee6ad308b1
+      size: 11637
+    outs:
+    - path: reports/validation/train.json
+      hash: md5
+      md5: 7e02e3cf0defe532d44323f131447e85
+      size: 3224
+    - path: reports/validation/train_isolation.json
+      hash: md5
+      md5: f40d5ff1cc6938add8085ee0316732e7
+      size: 473
+  prepare:
+    cmd: python -m ml.prepare_data
+    deps:
+    - path: data/splits/validation.csv
+      hash: md5
+      md5: 7855a7302280383fc14ab1e4e9e88880
+      size: 57628
+    - path: data/train/train.csv
+      hash: md5
+      md5: e56f12fd07a3d5a03afd3fb87c0145bc
+      size: 188170
+    - path: ml/features.py
+      hash: md5
+      md5: 3251610c3da9eccc0193856f93859365
+      size: 2779
+    - path: ml/prepare_data.py
+      hash: md5
+      md5: 143842c034a0e6e104139ac80d51ab8b
+      size: 3785
+    - path: reports/validation/train.json
+      hash: md5
+      md5: 7e02e3cf0defe532d44323f131447e85
+      size: 3224
+    - path: reports/validation/train_isolation.json
+      hash: md5
+      md5: f40d5ff1cc6938add8085ee0316732e7
+      size: 473
+    outs:
+    - path: data/processed/train.csv
+      hash: md5
+      md5: e56f12fd07a3d5a03afd3fb87c0145bc
+      size: 188170
+    - path: data/processed/validation.csv
+      hash: md5
+      md5: 7855a7302280383fc14ab1e4e9e88880
+      size: 57628
+  train:
+    cmd: python -m ml.train
+    deps:
+    - path: data/processed/train.csv
+      hash: md5
+      md5: e56f12fd07a3d5a03afd3fb87c0145bc
+      size: 188170
+    - path: data/train/manifest.json
+      hash: md5
+      md5: 85b648922b67c6ea4052b26a458fb925
+      size: 331
+    - path: data/train/train.csv
+      hash: md5
+      md5: e56f12fd07a3d5a03afd3fb87c0145bc
+      size: 188170
+    - path: ml/config.py
+      hash: md5
+      md5: ce3a2d7bf324c6c3e2860ff95b6bbc32
+      size: 2333
+    - path: ml/features.py
+      hash: md5
+      md5: 3251610c3da9eccc0193856f93859365
+      size: 2779
+    - path: ml/metadata.py
+      hash: md5
+      md5: b1fcf1c99b5942e1d5092a9e6007aa67
+      size: 5408
+    - path: ml/preprocess.py
+      hash: md5
+      md5: 78a95eb794cd5b95107e46338c028837
+      size: 6045
+    - path: ml/train.py
+      hash: md5
+      md5: 63b5d92f6e044fef5fe63c7a1264de74
+      size: 4128
+    params:
+      params.yaml:
+        features:
+          engineered: true
+        model:
+          config_name: C1
+          architecture: RandomForestClassifier
+          n_estimators: 100
+          max_depth: 5
+          random_state: 42
+          class_weight: balanced
+    outs:
+    - path: models/metadata.json
+      hash: md5
+      md5: ae1c3c4290c2e60e33f397bab60bd5ee
+      size: 1442
+    - path: models/model.joblib
+      hash: md5
+      md5: 212ffa0b064cd72b21cb72e49c54e72b
+      size: 144494
+  evaluate:
+    cmd: python -m ml.evaluate
+    deps:
+    - path: data/processed/validation.csv
+      hash: md5
+      md5: 7855a7302280383fc14ab1e4e9e88880
+      size: 57628
+    - path: ml/evaluate.py
+      hash: md5
+      md5: 3011fa768788ea6c83be211b453f4eb9
+      size: 8987
+    - path: ml/metrics.py
+      hash: md5
+      md5: 5b46f5a2fd9d195569edf47e855ee2ee
+      size: 1853
+    - path: ml/plots.py
+      hash: md5
+      md5: 4807fcaa96997dcbc2b99eb37cff3b56
+      size: 9823
+    - path: models/metadata.json
+      hash: md5
+      md5: ae1c3c4290c2e60e33f397bab60bd5ee
+      size: 1442
+    - path: models/model.joblib
+      hash: md5
+      md5: 212ffa0b064cd72b21cb72e49c54e72b
+      size: 144494
+    outs:
+    - path: reports/figures/eval_calibration.png
+      hash: md5
+      md5: 63369c507f5fff2fe38924c6f3e79d28
+      size: 46112
+    - path: reports/figures/eval_confusion_matrix.png
+      hash: md5
+      md5: 07f07b7bc8c354a99440707343a6d2cd
+      size: 38010
+    - path: reports/figures/eval_roc_pr.png
+      hash: md5
+      md5: e3b055f0603c57ac2da482a8e74c1dc1
+      size: 71276
+    - path: reports/metrics/validation.json
+      hash: md5
+      md5: b586deca50b421c4101faeea15a62cf9
+      size: 49570
