@@ -34,7 +34,8 @@ Final-year AI engineering project, ENIAD Berkane:
 | 8 | Model Performance (metrics with bootstrap CIs, confusion matrix, ROC / PR curves, threshold sweep, calibration, model comparison incl. Dummy baselines) and Model Information (Model Card) | Done |
 | 9 | Full local integration: smoke test script, accessibility audit, failure modes, persistence, responsive checks | Done ([docs/TESTING.md](docs/TESTING.md)) |
 | 10 | DVC: raw data, frozen splits and training set versioned; `dvc.yaml` pipeline (validate, prepare, train, evaluate); local remote; byte-identical reproduction of C1 | Done ([docs/DVC.md](docs/DVC.md)) |
-| 11-14 | MLflow registry, Continuous Training, Prometheus, demonstration scenarios | Planned |
+| 11 | MLflow tracking and Model Registry (`candidate` / `champion` aliases); stable C1 registered as v1 champion after a passing smoke test | Done ([docs/MLFLOW.md](docs/MLFLOW.md)) |
+| 12-14 | Continuous Training workflow, Prometheus, demonstration scenarios, final test evaluation | Planned |
 
 ## Data
 
