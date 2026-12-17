@@ -10,7 +10,7 @@ import pytest
 from ml import compare_models, train
 from ml.features import FEATURES, TARGET
 from ml.io_utils import read_json
-from ml.metadata import build_metadata, git_state, sha256_file
+from ml.metadata import build_metadata, dvc_tracked_hash, git_state, md5_file, sha256_file
 from ml.preprocess import split_features_target
 from tests.conftest import run_train
 
@@ -119,3 +119,28 @@ def test_compare_models_never_uses_test_set(workspace, monkeypatch) -> None:
     assert (workspace["root"] / "reports" / "model_comparison.md").read_text(
         encoding="utf-8"
     ).count("\n") == 8
+
+
+def _write_pointer(data: Path, md5: str) -> None:
+    data.with_name(data.name + ".dvc").write_text(
+        f"outs:\n- md5: {md5}\n  size: {data.stat().st_size}\n  hash: md5\n  path: {data.name}\n",
+        encoding="utf-8",
+    )
+
+
+def test_dvc_hash_recorded_only_when_pointer_matches_data(tmp_path: Path) -> None:
+    data = tmp_path / "train.csv"
+    data.write_text("a,b\n1,2\n", encoding="utf-8")
+    assert dvc_tracked_hash(data) is None  # not tracked by DVC
+    _write_pointer(data, md5_file(data))
+    assert dvc_tracked_hash(data) == md5_file(data)
+    data.write_text("a,b\n1,3\n", encoding="utf-8")  # changed without `dvc add`
+    assert dvc_tracked_hash(data) is None
+
+
+def test_train_records_dvc_hash_of_training_data(workspace) -> None:
+    assert run_train(workspace)["dvc_hash"] is None  # synthetic data: no pointer
+    source = workspace["root"] / "train.csv"
+    source.write_bytes(workspace["train"].read_bytes())
+    _write_pointer(source, md5_file(source))
+    assert run_train(workspace)["dvc_hash"] == md5_file(source)

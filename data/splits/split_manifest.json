@@ -1,0 +1,56 @@
+{
+  "source": {
+    "file": "ai4i2020.csv",
+    "sha256": "dc6630cd9b1f0f853922fad78a1b6436570d3f1ec863f1dd5c4340ac56bc8a8e",
+    "rows": 10000
+  },
+  "seed": 42,
+  "params": {
+    "validation_size": 0.15,
+    "test_size": 0.15,
+    "d1_fraction_of_pool": 0.7
+  },
+  "stratified_on": "machine_failure",
+  "partitions": {
+    "train_pool_d1": {
+      "rows": 4900,
+      "failures": 166,
+      "failure_rate": 0.033878
+    },
+    "train_pool_reserve": {
+      "rows": 2100,
+      "failures": 71,
+      "failure_rate": 0.03381
+    },
+    "validation": {
+      "rows": 1500,
+      "failures": 51,
+      "failure_rate": 0.034
+    },
+    "test": {
+      "rows": 1500,
+      "failures": 51,
+      "failure_rate": 0.034
+    }
+  },
+  "sha256": {
+    "train_pool_d1": "d91288f0632d11dede2f948fa4d7c6d9e84eff08d59c19789e5e735f96f8da26",
+    "train_pool_reserve": "858f4f1b28272225295d2aaec418be11df6650227cc340940eec6f82c2474d96",
+    "validation": "4c5ce5eecb78a3a4b3fff88ff8a2b44a5c1f0c66f0202d0efeb7b30016a34c7a",
+    "test": "2fb02340b7db1bd8107530b579521ab173ddce2ad6ba13919fec94f762542438"
+  },
+  "overlaps": {
+    "train_pool_d1&train_pool_reserve": 0,
+    "train_pool_d1&validation": 0,
+    "train_pool_d1&test": 0,
+    "train_pool_reserve&validation": 0,
+    "train_pool_reserve&test": 0,
+    "validation&test": 0
+  },
+  "usage": {
+    "train_pool_d1": "D1 training set",
+    "train_pool_reserve": "appended to D1 to build D2 (scenario A)",
+    "validation": "fixed set for model comparison and promotion",
+    "test": "final report only - never training, selection or promotion"
+  }
+}

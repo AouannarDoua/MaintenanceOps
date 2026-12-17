@@ -5,13 +5,15 @@ artifact actually loaded, never "the latest MLflow version". Fields that only ex
 in the lifecycle are present from the start with ``null`` and filled by the stage that
 owns them:
 
-* ``dvc_hash``        - phase 7 (DVC), hash of the training data version;
-* ``mlflow_run_id``   - phase 8 (MLflow tracking);
+* ``dvc_hash``        - DVC hash (md5) of the training data file, filled by the train stage
+                        when ``data/train/train.csv.dvc`` matches the file it trained on;
+* ``mlflow_run_id``   - MLflow tracking (``ml.tracking``);
 * ``metrics``         - evaluate stage (validation set);
 * ``model_version``   - promotion (phase 10), only for an accepted candidate.
 """
 
 import hashlib
+import logging
 import platform
 import subprocess
 from datetime import UTC, datetime
@@ -19,8 +21,12 @@ from importlib import metadata as importlib_metadata
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from ml.features import FEATURES, PRODUCT_TYPES, TARGET, TARGET_LABELS
 from ml.preprocess import ENGINEERED_FEATURES
+
+LOGGER = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
 TRACKED_LIBRARIES = ("scikit-learn", "numpy", "pandas", "joblib")
@@ -33,6 +39,35 @@ def sha256_file(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1 << 20), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def md5_file(path: Path) -> str:
+    """MD5 of a file: the hash DVC 3 records for a single file in its ``.dvc`` pointer."""
+    digest = hashlib.md5(usedforsecurity=False)
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def dvc_tracked_hash(data_path: Path) -> str | None:
+    """DVC hash of ``data_path`` from its ``<name>.dvc`` pointer, if it matches the file.
+
+    Returns ``None`` when the file is not tracked by DVC, or when its content differs from
+    the pointer (data changed but ``dvc add`` not re-run): a hash that does not describe the
+    data actually used must never be recorded.
+    """
+    pointer = data_path.with_name(data_path.name + ".dvc")
+    if not (pointer.is_file() and data_path.is_file()):
+        return None
+    outs = (yaml.safe_load(pointer.read_text(encoding="utf-8")) or {}).get("outs") or []
+    if len(outs) != 1 or outs[0].get("hash", "md5") != "md5":
+        return None
+    recorded = outs[0].get("md5")
+    if recorded != md5_file(data_path):
+        LOGGER.warning("%s differs from %s: dvc_hash not recorded", data_path, pointer.name)
+        return None
+    return recorded
 
 
 def git_state(repo_root: Path) -> dict[str, Any]:
@@ -70,6 +105,7 @@ def build_metadata(
     training_duration_seconds: float,
     repo_root: Path,
     decision_threshold: float = 0.5,
+    dvc_hash: str | None = None,
 ) -> dict[str, Any]:
     """Assemble the training metadata of a freshly saved artifact."""
     return {
@@ -91,7 +127,7 @@ def build_metadata(
         "train_data_sha256": dataset.get("sha256"),
         "train_rows": dataset.get("rows"),
         "train_failures": dataset.get("failures"),
-        "dvc_hash": None,
+        "dvc_hash": dvc_hash,
         **git_state(repo_root),
         "mlflow_run_id": None,
         "metrics": None,

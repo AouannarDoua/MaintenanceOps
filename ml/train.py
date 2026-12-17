@@ -1,7 +1,8 @@
 """Train the configured model on the active training set (DVC ``train`` stage).
 
 Inputs : ``data/processed/train.csv`` (from the ``prepare`` stage), ``params.yaml``,
-         ``data/train/manifest.json`` (dataset version and hash).
+         ``data/train/manifest.json`` (dataset version and hash),
+         ``data/train/train.csv(.dvc)`` (DVC hash of the training data, for traceability).
 Outputs: ``models/model.joblib``  - the complete sklearn Pipeline (features + preprocessing
                                     + classifier), loaded as-is by the API;
          ``models/metadata.json`` - training metadata (see ``ml.metadata``).
@@ -34,7 +35,7 @@ from ml.config import (
 )
 from ml.features import TARGET
 from ml.io_utils import read_json, write_json
-from ml.metadata import build_metadata
+from ml.metadata import build_metadata, dvc_tracked_hash
 from ml.preprocess import build_pipeline, split_features_target
 from ml.validate_data import validate_prepared
 
@@ -48,8 +49,13 @@ def train(
     output_dir: Path = MODELS_DIR,
     params_path: Path = PARAMS_PATH,
     repo_root: Path = REPO_ROOT,
+    source_train_csv: Path | None = None,
 ) -> dict[str, Any]:
-    """Validate the training data, fit the pipeline, save artifact + metadata."""
+    """Validate the training data, fit the pipeline, save artifact + metadata.
+
+    ``source_train_csv`` is the DVC-tracked training file (default: ``train.csv`` next to
+    the manifest); its DVC hash is recorded in the metadata when it matches the pointer.
+    """
     params = load_params(params_path)
     frame = pd.read_csv(train_csv)
     report = validate_prepared(frame, "train")
@@ -80,6 +86,7 @@ def train(
         dataset=dataset,
         training_duration_seconds=duration,
         repo_root=repo_root,
+        dvc_hash=dvc_tracked_hash(source_train_csv or manifest_path.parent / "train.csv"),
     )
     write_json(output_dir / METADATA_FILE, metadata)
     LOGGER.info(

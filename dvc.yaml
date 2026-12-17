@@ -1,0 +1,80 @@
+# DVC pipeline: validate -> prepare -> train -> evaluate (run with `dvc repro`).
+#
+# Data inputs are versioned with `dvc add` and never regenerated here:
+#   data/raw/ai4i2020.csv.dvc          raw UCI file
+#   data/splits/*.csv.dvc              frozen stratified splits (ml.split_data, run once)
+#   data/train/train.csv.dvc           active training set: D1, then D2 (ml.build_training_set)
+#
+# Selection and promotion are NOT DVC stages: they depend on the MLflow champion and are
+# not reproducible from files alone (see docs/DVC.md and docs/CONTINUOUS_TRAINING.md).
+# The test split is read by `validate` only, to prove that no test row is in the training
+# set; no stage below trains, evaluates or selects on it.
+#
+# Commands assume the project virtual environment is active (`python` = .venv).
+
+stages:
+  validate:
+    cmd: python -m ml.validate_data --stage train
+    deps:
+      - ml/validate_data.py
+      - ml/features.py
+      - data/train/train.csv
+      - data/splits/validation.csv
+      - data/splits/test.csv
+    outs:
+      - reports/validation/train.json:
+          cache: false
+      - reports/validation/train_isolation.json:
+          cache: false
+
+  prepare:
+    cmd: python -m ml.prepare_data
+    deps:
+      - ml/prepare_data.py
+      - ml/features.py
+      - data/train/train.csv
+      - data/splits/validation.csv
+      # Orders the stages: nothing is prepared from data that failed validation.
+      - reports/validation/train.json
+      - reports/validation/train_isolation.json
+    outs:
+      - data/processed/train.csv
+      - data/processed/validation.csv
+
+  train:
+    cmd: python -m ml.train
+    deps:
+      - ml/train.py
+      - ml/preprocess.py
+      - ml/features.py
+      - ml/metadata.py
+      - ml/config.py
+      - data/processed/train.csv
+      - data/train/manifest.json
+      - data/train/train.csv
+    params:
+      - features
+      - model
+    outs:
+      - models/model.joblib
+      - models/metadata.json
+
+  evaluate:
+    cmd: python -m ml.evaluate
+    deps:
+      - ml/evaluate.py
+      - ml/metrics.py
+      - ml/plots.py
+      - models/model.joblib
+      - models/metadata.json
+      - data/processed/validation.csv
+    metrics:
+      - reports/metrics/validation.json:
+          cache: false
+    plots:
+      - reports/figures/eval_confusion_matrix.png:
+          cache: false
+      - reports/figures/eval_roc_pr.png:
+          cache: false
+      - reports/figures/eval_calibration.png:
+          cache: false

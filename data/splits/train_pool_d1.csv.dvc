@@ -1,0 +1,5 @@
+outs:
+- md5: e56f12fd07a3d5a03afd3fb87c0145bc
+  size: 188170
+  hash: md5
+  path: train_pool_d1.csv

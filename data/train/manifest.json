@@ -1,0 +1,13 @@
+{
+  "dataset_version": "D1",
+  "composition": [
+    "train_pool_d1"
+  ],
+  "rows": 4900,
+  "failures": 166,
+  "failure_rate": 0.033878,
+  "sha256": "d91288f0632d11dede2f948fa4d7c6d9e84eff08d59c19789e5e735f96f8da26",
+  "source_sha256": {
+    "train_pool_d1": "d91288f0632d11dede2f948fa4d7c6d9e84eff08d59c19789e5e735f96f8da26"
+  }
+}

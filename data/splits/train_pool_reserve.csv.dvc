@@ -1,0 +1,5 @@
+outs:
+- md5: 20a21d0b8aa8aea55be213a42001a2b8
+  size: 80672
+  hash: md5
+  path: train_pool_reserve.csv
