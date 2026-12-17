@@ -17,6 +17,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { LabelBadge, RiskScore } from "@/components/RiskScore";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states/States";
 import { Button, Card } from "@/components/ui/primitives";
+import { cx } from "@/lib/cx";
 import { formatDateTime, formatInteger } from "@/lib/format";
 import {
   activeFilterCount,
@@ -325,7 +326,36 @@ function HistoryResults({
   const last = page.offset + page.items.length;
   return (
     <div aria-busy={fetching}>
-      <div className="overflow-x-auto">
+      {/* Small screens: one card per prediction (the table is hidden there). */}
+      <ul
+        className={cx("space-y-3 md:hidden", fetching && "opacity-60")}
+        aria-label="Stored predictions"
+      >
+        {page.items.map((row) => (
+          <li key={row.id} className="rounded-lg border border-line p-3 text-sm">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted">
+                #{row.id} · {formatDateTime(row.created_at)}
+              </span>
+              <LabelBadge label={row.label} />
+            </div>
+            <div className="mt-2">
+              <RiskScore score={row.risk_score} threshold={row.decision_threshold} />
+            </div>
+            <p className="tabular mt-2 text-xs text-muted">
+              {row.product_type} · {row.air_temperature} K · {row.process_temperature} K ·{" "}
+              {row.rotational_speed} rpm · {row.torque} Nm · {row.tool_wear} min
+            </p>
+            {row.out_of_range && (
+              <p className="mt-1 inline-flex items-center gap-1 text-xs text-warning-text">
+                <TriangleAlert size={12} aria-hidden="true" /> Out of training range
+              </p>
+            )}
+            <p className="mt-1 font-mono text-xs text-muted">{row.model_version}</p>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[960px] text-sm">
           <caption className="sr-only">
             Stored predictions {first} to {last} of {page.total}

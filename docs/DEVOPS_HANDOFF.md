@@ -1,7 +1,7 @@
 # DevOps Handoff — contrat d'intégration ML & MLOps ↔ DevOps & Cloud
 
 > **Auteure** : Doua (application web, ML & MLOps) · **Destinataire** : Imane (DevOps & Cloud)
-> **Version** : 0.8 (phase 8, 2026-12-17), document **vivant** mis à jour à chaque phase.
+> **Version** : 0.9 (phase 9, 2026-12-17), document **vivant** mis à jour à chaque phase.
 >
 > **Répartition révisée le 2026-12-17** : Doua réalise toute l'application web (frontend React + backend FastAPI), le ML et le MLOps. Imane réalise le DevOps & Cloud (CI/CD, Playwright, SonarQube Cloud, Docker, registre, Terraform/AWS, K3s, déploiement, smoke tests en pipeline, rollback, Prometheus/Grafana/Alertmanager). Ce document décrit **ce dont l'application a besoin** ; l'infrastructure reste entièrement à Imane.
 
@@ -344,6 +344,19 @@ python scripts/check_env.py   # functional environment check
 - Les tests d'intégration de l'API (`tests/integration/`) construisent eux-mêmes un **petit bundle réel** à partir de données synthétiques (entraînement, évaluation, packaging). Ils n'exigent **ni données, ni modèle, ni DVC, ni S3, ni MLflow**, ni base externe (SQLite en mémoire).
 - Résultat local de la phase 5 : **274 tests réussis, couverture 96 %**.
 
+**Frontend** (dossier `frontend/`, Node >= 22.22) :
+
+```bash
+npm ci
+npm run lint && npm run format:check && npm run typecheck
+npm run test:coverage   # Vitest + Testing Library + MSW (API simulée dans les tests uniquement) + axe-core
+npm run build
+```
+
+- Rapport de couverture : `frontend/coverage/` (`lcov.info` pour SonarQube : `sonar.javascript.lcov.reportPaths=frontend/coverage/lcov.info`, `sonar.sources` + `frontend/src`, exclure `frontend/src/**/*.test.ts*` et `frontend/src/test/**`).
+- Les tests frontend n'ont besoin **ni de l'API, ni du modèle, ni du réseau** (MSW intercepte `fetch`).
+- Résultats détaillés et commandes : [TESTING.md](TESTING.md).
+
 ## 8. Besoins AWS S3 et IAM 🟡 (région **eu-west-3**)
 
 | Ressource | Usage | Accès CT (Doua) | Accès CD (Imane) |
@@ -414,16 +427,34 @@ sum(increase(invalid_predictions_total[1m])) >= 5
 
 La règle Alertmanager complète et la procédure de test seront fournies en phase 13.
 
-## 12. Smoke tests ⏳ (phase 12)
+## 12. Smoke tests ✅ (script livré en phase 9 ; intégration CD en attente)
 
-`scripts/smoke_test.py --base-url <url> --expected-version vN` vérifie :
-- `/health` → 200 ;
-- `/ready` → 200 ;
-- `/predict` valide → 200, avec `model_version == vN` ;
-- `/predict` invalide → 4xx, puis une requête valide → 200 ;
-- `/model-card` → `model_version == vN`.
+`scripts/smoke_test.py` (bibliothèque standard Python uniquement : aucune dépendance à installer dans le job CD).
 
-Code de sortie différent de 0 en cas d'échec.
+```bash
+# À travers le frontend déployé (même chemin que le navigateur : /api/...)
+python scripts/smoke_test.py --frontend-url https://<hôte> --expect-model-version <version> --expect-sha256 <sha256>
+# Directement sur le service API (dans le cluster), avec /metrics
+python scripts/smoke_test.py --api-url http://<service-api>:8000 --check-metrics --expect-sha256 <sha256>
+```
+
+| Vérification | Condition de succès |
+|---|---|
+| `GET /` et une route client (`/history`) | 200 `text/html` (fallback SPA) — seulement avec `--frontend-url` |
+| `GET /health` | 200 `{"status":"ok"}` |
+| `GET /ready` | 200 `ready` (attend jusqu'à `--ready-timeout`, défaut 60 s) |
+| `GET /model-card` | même `model_version` que `/ready` ; `--expect-model-version` et `--expect-sha256` comparés |
+| `GET /model/input-schema` | 200, 5 champs numériques |
+| `POST /predict` invalide | 422, enveloppe `validation_error` avec `request_id` |
+| `POST /predict` valide | 200, `0 ≤ risk_score ≤ 1`, `calibrated=false`, classe cohérente avec le seuil, version attendue |
+| Historique | la prédiction est relue dans `GET /predictions` |
+| `GET /predictions/export` | 200 `text/csv` |
+| `GET /model/performance` | 200, `test_set_used=false` |
+| `GET /metrics` (option `--check-metrics`) | `model_loaded 1.0` et `predictions_total` présents |
+
+- Sortie : rapport JSON sur stdout ; **code 0** si tout passe, **1** sinon (à utiliser pour déclencher le rollback).
+- La vérification de prédiction **écrit une ligne** dans l'historique ; `--skip-predict` l'évite.
+- Testé : 5 tests d'intégration contre un vrai serveur uvicorn (`tests/integration/test_smoke_test.py`) et exécution réelle à travers le build de production (`vite preview` + proxy `/api`) : 13/13 vérifications réussies ([docs/evidence/phase9/smoke_test_frontend_proxy.json](evidence/phase9/smoke_test_frontend_proxy.json)).
 
 ## 13. Rollback ⏳ (phase 12)
 
@@ -440,6 +471,7 @@ Le digest est enregistré comme tag de la version MLflow et comme annotation du 
 | Date | Version | Changement |
 |---|---|---|
 | 2026-12-16 | 0.1 | Création : contrats d'API, exécution, variables, S3/IAM, MLflow, CT→CD, métriques (provisoires) |
+| 2026-12-17 | 0.9 | Phase 9 : `scripts/smoke_test.py` livré (§12, options réelles `--frontend-url`, `--api-url`, `--expect-model-version`, `--expect-sha256`, `--check-metrics`) ; tests frontend et couverture lcov (§7). Le frontend traite un 502/503/504 **sans enveloppe JSON** comme « API injoignable » : le proxy ne doit pas réécrire les 503 de l'API (qui portent l'enveloppe `model_not_ready`) |
 | 2026-12-17 | 0.8 | Phase 8 : pages Model Performance et Model Information. **Aucun changement de contrat d’API** (lecture de `GET /model/performance` et `GET /model-card`) |
 | 2026-12-17 | 0.7 | Phase 7 : pages Prediction et History. **Aucun changement de contrat d’API.** Le frontend appelle `GET /model/input-schema`, `POST /predict`, `GET /predictions` et `GET /predictions/export` (lien de téléchargement même origine : le proxy doit transmettre `Content-Disposition`) |
 | 2026-12-17 | 0.6 | Phase 6 : build du frontend (§1) : dossier, Node, `npm ci`, sortie statique `dist/`, `VITE_API_BASE_PATH` au build, fallback SPA, proxy `/api` |

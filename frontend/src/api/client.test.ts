@@ -58,10 +58,17 @@ describe("apiRequest", () => {
   });
 
   it("handles a non-JSON error body", async () => {
-    server.use(http.get(api("/health"), () => new HttpResponse("oops", { status: 502 })));
+    server.use(http.get(api("/health"), () => new HttpResponse("oops", { status: 500 })));
     const error = (await apiRequest("/health").catch((e: unknown) => e)) as ApiError;
-    expect(error.code).toBe("http_502");
-    expect(error.message).toContain("502");
+    expect(error.code).toBe("http_500");
+    expect(error.message).toContain("500");
+  });
+
+  it("treats a gateway error without envelope as an unreachable API", async () => {
+    server.use(http.get(api("/health"), () => new HttpResponse("Bad Gateway", { status: 502 })));
+    const error = (await apiRequest("/health").catch((e: unknown) => e)) as ApiError;
+    expect(error).toMatchObject({ kind: "network", status: 502, retryable: true });
+    expect(error.message).toContain("proxy answered HTTP 502");
   });
 
   it("rejects an invalid JSON success body", async () => {

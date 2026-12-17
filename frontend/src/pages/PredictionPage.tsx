@@ -411,6 +411,7 @@ function PredictionOutcome({
             ? [
                 {
                   label: "Inputs",
+                  wrap: true,
                   value: `${input.product_type} · ${input.air_temperature} K · ${input.process_temperature} K · ${input.rotational_speed} rpm · ${input.torque} Nm · ${input.tool_wear} min`,
                 },
               ]

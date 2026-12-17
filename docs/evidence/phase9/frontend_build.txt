@@ -1,0 +1,24 @@
+
+> maintenanceops-frontend@0.1.0 build
+> tsc -b && vite build
+
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 2983 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                             1.00 kB │ gzip:   0.54 kB
+dist/assets/index-BOK-n26N.css             25.90 kB │ gzip:   5.92 kB
+dist/assets/info-EuvM0TTe.js                0.27 kB │ gzip:   0.23 kB │ map:     0.92 kB
+dist/assets/PageHeader-CJaXq7lT.js          1.87 kB │ gzip:   0.88 kB │ map:     6.49 kB
+dist/assets/RiskScore-B6eafYdY.js           2.05 kB │ gzip:   0.82 kB │ map:     5.00 kB
+dist/assets/SystemHealthPage-Dt2ExTrk.js    5.76 kB │ gzip:   2.38 kB │ map:    17.87 kB
+dist/assets/ModelInfoPage-CX5g4Q3V.js       8.18 kB │ gzip:   2.88 kB │ map:    22.66 kB
+dist/assets/PredictionPage-C7YzNSv8.js     10.70 kB │ gzip:   4.17 kB │ map:    31.57 kB
+dist/assets/HistoryPage-CWhuP1zr.js        13.16 kB │ gzip:   4.17 kB │ map:    37.66 kB
+dist/assets/DashboardPage-BuF14NkR.js      22.51 kB │ gzip:   7.55 kB │ map:    82.84 kB
+dist/assets/PerformancePage-oO7HmrqZ.js    50.71 kB │ gzip:  13.62 kB │ map:   193.88 kB
+dist/assets/index-Dn0aZ-_2.js             378.38 kB │ gzip: 118.83 kB │ map: 1,944.49 kB
+dist/assets/BarChart-BHwrAouf.js          422.44 kB │ gzip: 119.26 kB │ map: 2,393.12 kB
+
+✓ built in 818ms

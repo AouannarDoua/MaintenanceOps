@@ -32,7 +32,7 @@ Final-year AI engineering project, ENIAD Berkane:
 | 6 | Frontend foundation (React, TypeScript, Vite, Tailwind): layout, routing, API client, Dashboard, System Health | Done |
 | 7 | Prediction page (schema-driven form, real model score, threshold, warnings) and Prediction History (URL filters, pagination, CSV export) | Done |
 | 8 | Model Performance (metrics with bootstrap CIs, confusion matrix, ROC / PR curves, threshold sweep, calibration, model comparison incl. Dummy baselines) and Model Information (Model Card) | Done |
-| 9 | Full local integration tests | Planned |
+| 9 | Full local integration: smoke test script, accessibility audit, failure modes, persistence, responsive checks | Done ([docs/TESTING.md](docs/TESTING.md)) |
 | 10-14 | DVC, MLflow registry, Continuous Training, Prometheus, demonstration scenarios | Planned |
 
 ## Data
@@ -142,6 +142,29 @@ See [frontend/.env.example](frontend/.env.example).
 | `npm run typecheck` | TypeScript (strict) |
 | `npm test` / `npm run test:coverage` | Vitest + Testing Library (API mocked with MSW in tests only) |
 | `npm run build` | Production build in `frontend/dist/` (static files) |
+
+## Run the whole application locally
+
+Two terminals, from the repository root (the model bundle must exist: see *Run the API locally*):
+
+```powershell
+# 1. API on http://localhost:8000 (Swagger UI: http://localhost:8000/docs)
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000 --no-access-log
+```
+
+```powershell
+# 2. Web application on http://localhost:5173 (proxies /api to the API)
+npm --prefix frontend run dev
+```
+
+Production build served locally (same proxy rules as the cloud): `npm --prefix frontend run build` then
+`npm --prefix frontend run preview` (http://localhost:4173). End-to-end check of the running stack:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/smoke_test.py --frontend-url http://localhost:4173 --check-metrics
+```
+
+Tests, coverage and the scenarios are described in [docs/TESTING.md](docs/TESTING.md).
 
 ## Dependencies
 

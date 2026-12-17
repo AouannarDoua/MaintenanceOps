@@ -129,6 +129,16 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       requestId: payload.request_id ?? requestId,
     });
   }
+  // A gateway error without the API's error envelope comes from the reverse proxy
+  // (Vite in development, nginx / ingress in the cloud): the API itself is not reachable.
+  if ([502, 503, 504].includes(response.status)) {
+    throw new ApiError({
+      kind: "network",
+      status: response.status,
+      message: `Cannot reach the API (the proxy answered HTTP ${response.status}). Check that the backend is running.`,
+      requestId,
+    });
+  }
   throw new ApiError({
     kind: "http",
     status: response.status,
