@@ -1,13 +1,15 @@
 {
-  "dataset_version": "D1",
+  "dataset_version": "D2",
   "composition": [
-    "train_pool_d1"
+    "train_pool_d1",
+    "train_pool_reserve"
   ],
-  "rows": 4900,
-  "failures": 166,
-  "failure_rate": 0.033878,
-  "sha256": "d91288f0632d11dede2f948fa4d7c6d9e84eff08d59c19789e5e735f96f8da26",
+  "rows": 7000,
+  "failures": 237,
+  "failure_rate": 0.033857,
+  "sha256": "7d63e9641a3b192ac41159e31dc3c6bcd8d833897e6a3d383bc66638b6e005bb",
   "source_sha256": {
-    "train_pool_d1": "d91288f0632d11dede2f948fa4d7c6d9e84eff08d59c19789e5e735f96f8da26"
+    "train_pool_d1": "d91288f0632d11dede2f948fa4d7c6d9e84eff08d59c19789e5e735f96f8da26",
+    "train_pool_reserve": "858f4f1b28272225295d2aaec418be11df6650227cc340940eec6f82c2474d96"
   }
 }
