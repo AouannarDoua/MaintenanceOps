@@ -16,7 +16,6 @@ Usage:
 import argparse
 import hashlib
 import io
-import json
 import logging
 import time
 import zipfile
@@ -24,6 +23,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import requests
+
+from ml.io_utils import write_json
 
 LOGGER = logging.getLogger(__name__)
 
@@ -124,8 +125,7 @@ def download_dataset(
         "csv_bytes": len(csv_bytes),
         "stored_at": output.as_posix(),
     }
-    provenance.parent.mkdir(parents=True, exist_ok=True)
-    provenance.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    write_json(provenance, record)
     LOGGER.info("saved %s (%d bytes, sha256=%s)", output, len(csv_bytes), csv_digest)
     return output
 

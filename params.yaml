@@ -9,6 +9,12 @@ split:
   test_size: 0.15         # fixed test set, final report only (never selection/promotion)
   d1_fraction_of_pool: 0.70  # D1 = 70% of the 70% training pool; D2 = full pool
 
+# Physics-based features computed INSIDE the model pipeline (ml/preprocess.py):
+# temp_diff, power_w, strain. Decided in phase 3 on the validation set
+# (see docs/MODEL_SELECTION.md). Part of the pipeline, common to C1 and C2.
+features:
+  engineered: true
+
 # Configuration C1 (initial). Scenario B changes ONLY max_depth: 5 -> 8 (C2).
 model:
   config_name: C1

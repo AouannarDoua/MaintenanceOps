@@ -17,7 +17,6 @@ Usage:
 """
 
 import argparse
-import json
 import logging
 import sys
 from dataclasses import asdict, dataclass, field
@@ -41,6 +40,7 @@ from ml.features import (
     ROW_ID,
     TARGET,
 )
+from ml.io_utils import write_json
 
 LOGGER = logging.getLogger(__name__)
 Severity = Literal["error", "warning"]
@@ -260,10 +260,7 @@ def check_disjoint(frames: dict[str, pd.DataFrame]) -> dict[str, int]:
 
 def write_report(report: ValidationReport, output_dir: Path = VALIDATION_REPORTS_DIR) -> Path:
     """Write the report as JSON and return its path."""
-    output_dir.mkdir(parents=True, exist_ok=True)
-    path = output_dir / f"{report.dataset}.json"
-    path.write_text(json.dumps(report.to_dict(), indent=2) + "\n", encoding="utf-8")
-    return path
+    return write_json(output_dir / f"{report.dataset}.json", report.to_dict())
 
 
 def _log(report: ValidationReport) -> None:

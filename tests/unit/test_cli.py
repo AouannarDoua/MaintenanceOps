@@ -6,7 +6,15 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from ml import build_training_set, download_data, prepare_data, split_data, validate_data
+from ml import (
+    build_training_set,
+    compare_models,
+    download_data,
+    prepare_data,
+    split_data,
+    train,
+    validate_data,
+)
 
 
 def run_main(monkeypatch, module, *args: str) -> int | None:
@@ -85,8 +93,27 @@ def test_download_cli(tmp_path: Path, monkeypatch) -> None:
     assert output.read_bytes() == CSV
 
 
+def test_train_cli(tmp_path: Path, raw_csv: Path, monkeypatch) -> None:
+    splits, train_dir, out = tmp_path / "splits", tmp_path / "train", tmp_path / "models"
+    split_data.create_splits(raw_csv=raw_csv, output_dir=splits)
+    build_training_set.build_training_set("D1", splits, train_dir)
+    args = ["--train", str(train_dir / "train.csv"), "--manifest", str(train_dir / "manifest.json")]
+    assert run_main(monkeypatch, train, *args, "--output-dir", str(out)) == 0
+    assert (out / "model.joblib").exists()
+    assert (out / "metadata.json").exists()
+
+
 @pytest.mark.parametrize(
-    "module", [split_data, build_training_set, prepare_data, validate_data, download_data]
+    "module",
+    [
+        split_data,
+        build_training_set,
+        prepare_data,
+        validate_data,
+        download_data,
+        train,
+        compare_models,
+    ],
 )
 def test_cli_help(module, monkeypatch, capsys) -> None:
     with pytest.raises(SystemExit) as exc:

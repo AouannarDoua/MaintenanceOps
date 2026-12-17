@@ -11,6 +11,7 @@ from ml.config import load_params
 VALID = {
     "seed": 42,
     "split": {"validation_size": 0.15, "test_size": 0.15, "d1_fraction_of_pool": 0.7},
+    "features": {"engineered": True},
     "model": {
         "config_name": "C1",
         "architecture": "RandomForestClassifier",

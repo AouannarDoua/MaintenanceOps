@@ -14,6 +14,9 @@ SPLITS_DIR = REPO_ROOT / "data" / "splits"
 TRAIN_DIR = REPO_ROOT / "data" / "train"
 PROCESSED_DIR = REPO_ROOT / "data" / "processed"
 VALIDATION_REPORTS_DIR = REPO_ROOT / "reports" / "validation"
+MODELS_DIR = REPO_ROOT / "models"
+MODEL_FILE = "model.joblib"
+METADATA_FILE = "metadata.json"
 
 SPLIT_NAMES = ("train_pool_d1", "train_pool_reserve", "validation", "test")
 DATASET_VERSIONS = ("D1", "D2")
@@ -33,6 +36,14 @@ class SplitParams(BaseModel):
         if self.validation_size + self.test_size >= 0.6:
             raise ValueError("validation_size + test_size must leave at least 40% for training")
         return self
+
+
+class FeatureParams(BaseModel):
+    """Feature engineering switch (physics features inside the pipeline)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    engineered: bool
 
 
 class ModelParams(BaseModel):
@@ -55,6 +66,7 @@ class Params(BaseModel):
 
     seed: int
     split: SplitParams
+    features: FeatureParams
     model: ModelParams
 
 

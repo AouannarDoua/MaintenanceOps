@@ -44,6 +44,19 @@ Résumé : le frontend (Imane) appelle l'API FastAPI (Doua). L'API sert un modè
 
 Le modèle est **immuable dans l'image** : `MODEL_DIR/model.joblib` et `MODEL_DIR/metadata.json` (chemin conseillé dans l'image : `/app/models/`). Aucun téléchargement de modèle au démarrage.
 
+### Contenu obligatoire de l'image ✅ (fixé en phase 3)
+
+| À copier | Pourquoi |
+|---|---|
+| `app/` | Code de l'API |
+| `ml/` (package complet, au minimum `__init__.py`, `features.py`, `preprocess.py`) | L'artefact joblib contient la classe `ml.preprocess.PhysicsFeatures` : **sans `ml/`, le modèle ne se charge pas** (`ModuleNotFoundError`) |
+| `models/model.joblib` + `models/metadata.json` | Modèle servi et ses métadonnées |
+| `requirements.txt` | Les versions doivent être **identiques** à celles de l'entraînement : `metadata.json` → `library_versions` (scikit-learn 1.10.0, numpy 2.5.5, pandas 3.1.2, joblib 1.6.0) |
+
+À exclure (`.dockerignore`) : `.venv/`, `data/`, `notebooks/`, `reports/`, `tests/`, `.git/`, `mlruns/`, `.env`.
+
+Artefact C1 actuel (phase 3, avant promotion) : 144 Ko. Les mesures de mémoire et de latence viendront en phase 4.
+
 ## 3. Routes API ✅
 
 | Méthode | Route | Rôle | Codes |
@@ -264,4 +277,5 @@ Le digest est enregistré comme tag de la version MLflow et comme annotation du 
 | Date | Version | Changement |
 |---|---|---|
 | 2026-12-16 | 0.1 | Création : contrats d'API, exécution, variables, S3/IAM, MLflow, CT→CD, métriques (provisoires) |
+| 2026-12-17 | 0.3 | Phase 3 : contenu obligatoire de l'image Docker (§2, `ml/` requis pour charger le modèle), taille de l'artefact C1 |
 | 2026-12-17 | 0.2 | Phase 2 : bornes d'entrée de `/predict` fixées (§4) ; données décrites dans [DATA_CARD.md](DATA_CARD.md) ; volume DVC/S3 mesuré (§8) |

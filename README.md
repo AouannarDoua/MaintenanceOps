@@ -26,7 +26,8 @@ Final-year AI engineering project, ENIAD Berkane:
 | 0 | Requirements analysis and architecture | Done ([docs/PHASE_0_ARCHITECTURE.md](docs/PHASE_0_ARCHITECTURE.md)) |
 | 1 | Git, Python 3.12 environment, project structure, dependencies | Done |
 | 2 | Dataset download, EDA, data validation, frozen splits (D1 active) | Done ([docs/DATA_CARD.md](docs/DATA_CARD.md)) |
-| 3+ | Training, evaluation, API, tests, DVC, MLflow, CT, monitoring | Planned |
+| 3 | Preprocessing pipeline, model comparison, C1 trained on D1 | Done ([docs/MODEL_SELECTION.md](docs/MODEL_SELECTION.md)) |
+| 4+ | Evaluation & benchmark, API, tests, DVC, MLflow, CT, monitoring | Planned |
 
 ## Data
 
@@ -46,6 +47,25 @@ python -m ml.validate_data --stage all
 ```
 
 Exploratory analysis: [notebooks/01_eda.ipynb](notebooks/01_eda.ipynb), figures in `reports/figures/`.
+
+## Model
+
+One scikit-learn `Pipeline` saved as one joblib artifact: physics features (`temp_diff`,
+`power_w`, `strain`) -> `ColumnTransformer` (scaling + one-hot `product_type`) -> classifier.
+
+| Validation set (51 failures) | F1 macro | Recall (failure) | Average Precision |
+|---|---|---|---|
+| Logistic Regression (baseline) | 0.538 | 0.706 | 0.318 |
+| **Random Forest C1 + physics (selected for CT)** | 0.770 | **0.824** | 0.809 |
+| XGBoost + physics | **0.899** | 0.804 | **0.844** |
+
+```powershell
+python -m ml.compare_models   # LR / RF / XGBoost study (CV on D1 + validation)
+python -m ml.prepare_data     # processed train / validation
+python -m ml.train            # models/model.joblib + models/metadata.json
+```
+
+`failure_probability` is a risk score, not a calibrated probability.
 
 ## Quick start (Windows PowerShell)
 
@@ -74,4 +94,5 @@ All versions are pinned and verified with Python 3.12.10 (`scripts/check_env.py`
 
 - [Phase 0 — analysis and architecture](docs/PHASE_0_ARCHITECTURE.md)
 - [Data card — source, license, quality, splits](docs/DATA_CARD.md)
+- [Model selection — comparison and decision](docs/MODEL_SELECTION.md)
 - [DevOps handoff (contract with the DevOps & Cloud part)](docs/DEVOPS_HANDOFF.md)

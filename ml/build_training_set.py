@@ -12,7 +12,6 @@ Usage:
 """
 
 import argparse
-import json
 import logging
 import sys
 from pathlib import Path
@@ -21,6 +20,7 @@ import pandas as pd
 
 from ml.config import DATASET_VERSIONS, SPLITS_DIR, TRAIN_DIR
 from ml.features import ROW_ID, TARGET
+from ml.io_utils import write_json
 from ml.prepare_data import enforce_schema, write_csv
 from ml.split_data import file_sha256
 from ml.validate_data import check_disjoint, validate_prepared
@@ -65,9 +65,7 @@ def build_training_set(
         "sha256": file_sha256(path),
         "source_sha256": {name: file_sha256(splits_dir / f"{name}.csv") for name in sources},
     }
-    (output_dir / "manifest.json").write_text(
-        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
-    )
+    write_json(output_dir / "manifest.json", manifest)
     LOGGER.info(
         "built %s: %d rows, %d failures -> %s", version, len(train), manifest["failures"], path
     )

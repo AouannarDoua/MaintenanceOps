@@ -17,7 +17,6 @@ Usage:
 
 import argparse
 import hashlib
-import json
 import logging
 import sys
 from pathlib import Path
@@ -27,6 +26,7 @@ from sklearn.model_selection import train_test_split
 
 from ml.config import RAW_CSV, SPLIT_NAMES, SPLITS_DIR, load_params
 from ml.features import ROW_ID, TARGET
+from ml.io_utils import write_json
 from ml.prepare_data import clean_raw, load_raw, write_csv
 from ml.validate_data import check_disjoint, validate_prepared, validate_raw
 
@@ -137,7 +137,7 @@ def create_splits(
             "test": "final report only - never training, selection or promotion",
         },
     }
-    (output_dir / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    write_json(output_dir / MANIFEST_NAME, manifest)
     LOGGER.info("splits written to %s: %s", output_dir, manifest["partitions"])
     return manifest
 
