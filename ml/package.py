@@ -2,7 +2,8 @@
 
 bundle/
   model.joblib          trained pipeline (copied, byte-identical)
-  metadata.json         training metadata (copied)
+  metadata.json         training metadata + release identity (model_version, MLflow run,
+                        registry version) when the bundle is a registered release
   evaluation.json       validation report of THIS artifact (reports/metrics/validation.json)
   selection.json        model selection evidence: phase 3 comparison + phase 4 study summary
   input_profile.json    observed range of each numeric feature in the TRAINING set
@@ -14,6 +15,7 @@ report that does not describe the packaged artifact.
 
 Usage:
     python -m ml.package [--output bundle]
+    python -m ml.package --output var/releases/v2 --registered-version 2 --mlflow-run-id <id>
 """
 
 import argparse
@@ -101,8 +103,17 @@ def package(
     train_csv: Path = PROCESSED_DIR / "train.csv",
     policy_path: Path = REPO_ROOT / "promotion_policy.yaml",
     output_dir: Path = BUNDLE_DIR,
+    registered_version: str | None = None,
+    mlflow_run_id: str | None = None,
 ) -> dict[str, Any]:
-    """Build the bundle directory and return its manifest."""
+    """Build the bundle directory and return its manifest.
+
+    For a registered release, ``registered_version`` (Model Registry version number) and
+    ``mlflow_run_id`` are written into the bundle's ``metadata.json``: the API then serves
+    ``model_version = v<N>`` (source ``registry``). The artifact itself is never modified.
+    """
+    if (registered_version is None) != (mlflow_run_id is None):
+        raise ValueError("a registered release needs both registered_version and mlflow_run_id")
     metadata = read_json(model_dir / METADATA_FILE)
     evaluation = read_json(metrics_dir / "validation.json")
     artifact_sha = sha256_file(model_dir / MODEL_FILE)
@@ -119,7 +130,18 @@ def package(
 
     output_dir.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(model_dir / MODEL_FILE, output_dir / MODEL_FILE)
-    shutil.copyfile(model_dir / METADATA_FILE, output_dir / METADATA_FILE)
+    if registered_version is None:
+        shutil.copyfile(model_dir / METADATA_FILE, output_dir / METADATA_FILE)
+    else:
+        from ml.tracking import REGISTERED_MODEL, version_label
+
+        release = {
+            **metadata,
+            "model_version": version_label(registered_version),
+            "mlflow_run_id": mlflow_run_id,
+            "registry": {"registered_model": REGISTERED_MODEL, "version": registered_version},
+        }
+        write_json(output_dir / METADATA_FILE, release)
     write_json(output_dir / "promotion_policy.json", load_policy(policy_path).model_dump())
     write_json(output_dir / "evaluation.json", evaluation)
     write_json(
@@ -131,6 +153,7 @@ def package(
     manifest = {
         "bundle_version": 1,
         "artifact_sha256": artifact_sha,
+        "model_version": read_json(output_dir / METADATA_FILE).get("model_version"),
         "files": {
             name: {
                 "sha256": sha256_file(output_dir / name),
@@ -151,8 +174,17 @@ def main() -> int:
     parser.add_argument("--metrics-dir", type=Path, default=METRICS_DIR)
     parser.add_argument("--train", type=Path, default=PROCESSED_DIR / "train.csv")
     parser.add_argument("--output", type=Path, default=BUNDLE_DIR)
+    parser.add_argument("--registered-version", help="Model Registry version (release)")
+    parser.add_argument("--mlflow-run-id", help="MLflow run of the registered version")
     args = parser.parse_args()
-    package(args.model_dir, args.metrics_dir, args.train, output_dir=args.output)
+    package(
+        args.model_dir,
+        args.metrics_dir,
+        args.train,
+        output_dir=args.output,
+        registered_version=args.registered_version,
+        mlflow_run_id=args.mlflow_run_id,
+    )
     return 0
 
 

@@ -113,3 +113,41 @@ def test_selection_summary_keeps_only_validation_evidence() -> None:
     ]
     assert summary["study"]["oof_threshold_on_d1"] == {"RF": {"threshold": 0.7}}
     assert summary["study"]["false_negatives_by_mode"] == {"RF": {"TWF": 2}}
+
+
+def test_registered_release_carries_registry_identity(evaluated, repo_root: Path) -> None:
+    out = evaluated["root"] / "release"
+    manifest = package(
+        evaluated["models"],
+        evaluated["metrics"],
+        evaluated["train"],
+        repo_root / "promotion_policy.yaml",
+        out,
+        registered_version="3",
+        mlflow_run_id="abc123",
+    )
+    meta = read_json(out / "metadata.json")
+    assert meta["model_version"] == "v3" == manifest["model_version"]
+    assert meta["mlflow_run_id"] == "abc123"
+    assert meta["registry"] == {
+        "registered_model": "maintenanceops-failure-classifier",
+        "version": "3",
+    }
+    # The artifact and its training metadata are unchanged.
+    assert sha256_file(out / "model.joblib") == meta["artifact_sha256"]
+    original = read_json(evaluated["models"] / "metadata.json")
+    assert {k: meta[k] for k in original if k not in ("model_version", "mlflow_run_id")} == {
+        k: v for k, v in original.items() if k not in ("model_version", "mlflow_run_id")
+    }
+
+
+def test_release_needs_both_version_and_run(evaluated, repo_root: Path) -> None:
+    with pytest.raises(ValueError, match="both"):
+        package(
+            evaluated["models"],
+            evaluated["metrics"],
+            evaluated["train"],
+            repo_root / "promotion_policy.yaml",
+            evaluated["root"] / "x",
+            registered_version="3",
+        )

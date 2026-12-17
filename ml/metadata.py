@@ -70,14 +70,22 @@ def dvc_tracked_hash(data_path: Path) -> str | None:
     return recorded
 
 
+# Git-tracked files written by `dvc repro` itself: they never make the SOURCE dirty.
+PIPELINE_OUTPUTS = (":(exclude)dvc.lock", ":(exclude)reports/")
+
+
 def git_state(repo_root: Path) -> dict[str, Any]:
-    """Full commit SHA and whether tracked files differ from it (``None`` outside Git)."""
+    """Full commit SHA and whether tracked source files differ from it (``None`` outside Git).
+
+    Pipeline outputs tracked by Git (``dvc.lock``, ``reports/``) are excluded: the
+    validate stage rewrites them before ``train`` runs, on a perfectly clean commit.
+    """
     try:
         commit = subprocess.run(
             ["git", "rev-parse", "HEAD"], cwd=repo_root, capture_output=True, text=True, check=True
         ).stdout.strip()
         status = subprocess.run(
-            ["git", "status", "--porcelain", "--untracked-files=no"],
+            ["git", "status", "--porcelain", "--untracked-files=no", "--", ".", *PIPELINE_OUTPUTS],
             cwd=repo_root,
             capture_output=True,
             text=True,
