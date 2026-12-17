@@ -104,7 +104,7 @@ def test_promotion_policy_is_draft_until_frozen(repo_root: Path) -> None:
 
 def test_gitignore_protects_secrets_and_data(repo_root: Path) -> None:
     gitignore = (repo_root / ".gitignore").read_text(encoding="utf-8").splitlines()
-    for pattern in (".env", ".venv/", "/data/raw/*", "/models/*", "mlruns/", "coverage.xml"):
+    for pattern in (".env", ".venv/", "/data/**/*.csv", "/models/*", "mlruns/", "coverage.xml"):
         assert pattern in gitignore, f"missing .gitignore pattern: {pattern}"
     assert "!.env.example" in gitignore
 

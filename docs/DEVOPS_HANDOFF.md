@@ -1,7 +1,7 @@
 # DevOps Handoff — contrat d'intégration ML & MLOps ↔ DevOps & Cloud
 
 > **Auteure** : Doua (application web, ML & MLOps) · **Destinataire** : Imane (DevOps & Cloud)
-> **Version** : 0.9 (phase 9, 2026-12-17), document **vivant** mis à jour à chaque phase.
+> **Version** : 0.10 (phase 10, 2026-12-17), document **vivant** mis à jour à chaque phase.
 >
 > **Répartition révisée le 2026-12-17** : Doua réalise toute l'application web (frontend React + backend FastAPI), le ML et le MLOps. Imane réalise le DevOps & Cloud (CI/CD, Playwright, SonarQube Cloud, Docker, registre, Terraform/AWS, K3s, déploiement, smoke tests en pipeline, rollback, Prometheus/Grafana/Alertmanager). Ce document décrit **ce dont l'application a besoin** ; l'infrastructure reste entièrement à Imane.
 
@@ -369,6 +369,8 @@ npm run build
 - Deux rôles à privilèges minimaux : `maintenanceops-ct` et `maintenanceops-cd`.
 - Bucket : chiffrement SSE-S3, blocage de l'accès public, versioning activé (protection des releases).
 - Volume des données **mesuré** en phase 2 : 1,10 Mo au total (1 096 378 octets : fichier brut de 0,52 Mo, quatre partitions, D1 et manifestes). Artefacts de modèle **mesurés** en phase 4 : 146 Ko par version (`model.joblib` + `metadata.json`). Total attendu : quelques dizaines de Mo.
+- **DVC livré (phase 10)** : `dvc.yaml`, `dvc.lock`, pointeurs `.dvc` committés ; remote **local temporaire** (`var/dvc-remote`, configuré dans `.dvc/config.local`, non committé). Volume réel du remote : 7 objets, 392 Ko. Pour brancher S3 : `dvc remote add -d s3 s3://<bucket>/dvc` puis `dvc remote modify s3 region eu-west-3` (committé, sans secret) et `dvc push -r s3` ([DVC.md §4](DVC.md)).
+- Dans un job CI : `pip install -r requirements-ml.txt`, credentials OIDC, puis `dvc pull` (ou `dvc pull data/train/train.csv.dvc data/splits/validation.csv.dvc data/splits/test.csv.dvc` pour ne récupérer que les entrées du pipeline) et `dvc repro`.
 - **En attente** : le nom du compte GitHub propriétaire (nécessaire au trust OIDC).
 
 ## 9. Besoins MLflow 🟡 (MLflow sur K3s, provisoire)
@@ -471,6 +473,7 @@ Le digest est enregistré comme tag de la version MLflow et comme annotation du 
 | Date | Version | Changement |
 |---|---|---|
 | 2026-12-16 | 0.1 | Création : contrats d'API, exécution, variables, S3/IAM, MLflow, CT→CD, métriques (provisoires) |
+| 2026-12-17 | 0.10 | Phase 10 : DVC en place (§8) ; `metadata.json` porte `dvc_hash` (md5 DVC des données d'entraînement) ; le remote S3 reste à brancher par Imane |
 | 2026-12-17 | 0.9 | Phase 9 : `scripts/smoke_test.py` livré (§12, options réelles `--frontend-url`, `--api-url`, `--expect-model-version`, `--expect-sha256`, `--check-metrics`) ; tests frontend et couverture lcov (§7). Le frontend traite un 502/503/504 **sans enveloppe JSON** comme « API injoignable » : le proxy ne doit pas réécrire les 503 de l'API (qui portent l'enveloppe `model_not_ready`) |
 | 2026-12-17 | 0.8 | Phase 8 : pages Model Performance et Model Information. **Aucun changement de contrat d’API** (lecture de `GET /model/performance` et `GET /model-card`) |
 | 2026-12-17 | 0.7 | Phase 7 : pages Prediction et History. **Aucun changement de contrat d’API.** Le frontend appelle `GET /model/input-schema`, `POST /predict`, `GET /predictions` et `GET /predictions/export` (lien de téléchargement même origine : le proxy doit transmettre `Content-Disposition`) |

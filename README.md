@@ -33,7 +33,8 @@ Final-year AI engineering project, ENIAD Berkane:
 | 7 | Prediction page (schema-driven form, real model score, threshold, warnings) and Prediction History (URL filters, pagination, CSV export) | Done |
 | 8 | Model Performance (metrics with bootstrap CIs, confusion matrix, ROC / PR curves, threshold sweep, calibration, model comparison incl. Dummy baselines) and Model Information (Model Card) | Done |
 | 9 | Full local integration: smoke test script, accessibility audit, failure modes, persistence, responsive checks | Done ([docs/TESTING.md](docs/TESTING.md)) |
-| 10-14 | DVC, MLflow registry, Continuous Training, Prometheus, demonstration scenarios | Planned |
+| 10 | DVC: raw data, frozen splits and training set versioned; `dvc.yaml` pipeline (validate, prepare, train, evaluate); local remote; byte-identical reproduction of C1 | Done ([docs/DVC.md](docs/DVC.md)) |
+| 11-14 | MLflow registry, Continuous Training, Prometheus, demonstration scenarios | Planned |
 
 ## Data
 
@@ -165,6 +166,18 @@ Production build served locally (same proxy rules as the cloud): `npm --prefix f
 ```
 
 Tests, coverage and the scenarios are described in [docs/TESTING.md](docs/TESTING.md).
+
+## Reproduce the training pipeline (DVC)
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+dvc pull          # data, frozen splits and pipeline outputs from the DVC remote
+dvc repro         # validate -> prepare -> train -> evaluate (only what changed)
+dvc metrics show
+```
+
+Data never goes to Git: only `.dvc` pointers, `dvc.lock` and small JSON manifests do.
+Remote set-up (temporary local remote, future S3) and the data-change procedure: [docs/DVC.md](docs/DVC.md).
 
 ## Dependencies
 

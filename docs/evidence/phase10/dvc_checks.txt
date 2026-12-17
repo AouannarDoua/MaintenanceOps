@@ -1,0 +1,69 @@
+$ dvc version
+DVC version: 3.67.1 (pip)
+Platform: Python 3.12.10 on Windows-11-10.0.26300-SP0
+Supports:
+
+$ dvc dag
+ +--------------------------+           +--------------------------+          +--------------------------------+ 
+ | data\train\train.csv.dvc |           | data\splits\test.csv.dvc |          | data\splits\validation.csv.dvc | 
+ +--------------------------+***        +--------------------------+          +--------------------------------+ 
+         **         **          *******               *                *******                *                  
+       **             **               ******         *         *******                       *                  
+     **                 **                   ****     *     ****                              *                  
+    *                     ****                  +----------+                                ***                  
+    *                         ******            | validate |                           *****                     
+    *                               *******     +----------+                      *****                          
+    *                                      *******         *                 *****                               
+    *                                             ******    **          *****                                    
+    *                                                   ****  *      ***                                         
+    *                                                     +---------+                                            
+    *                                                 ****| prepare |                                            
+    *                                       **********    +---------+                                            
+    *                             **********                    *                                                
+    *                   **********                              *                                                
+    *         **********                                        *                                                
++-------+*****                                                  *                                                
+| train |    *******                                          **                                                 
++-------+           *********                               **                                                   
+                             *******                      **                                                     
+                                    *********           **                                                       
+                                             ****      *                                                         
+                                                +----------+                                                     
+                                                | evaluate |                                                     
+                                                +----------+                                                     
++---------------------------+  
+| data\raw\ai4i2020.csv.dvc |  
++---------------------------+  
++-----------------------------------+  
+| data\splits\train_pool_d1.csv.dvc |  
++-----------------------------------+  
++----------------------------------------+ 
+| data\splits\train_pool_reserve.csv.dvc | 
++----------------------------------------+ 
+
+$ dvc status
+Data and pipelines are up to date.
+$ dvc status -c  (local remote)
+Cache and remote 'localremote' are in sync.
+
+$ dvc metrics show
+Path                             artifact_sha256                                                   bootstrap.average_precision.ci95_high    bootstrap.average_precision.ci95_low    bootstrap.average_precision.std    bootstrap.f1_macro.ci95_high    bootstrap.f1_macro.ci95_low    bootstrap.f1_macro.std    bootstrap.precision_failure.ci95_high    bootstrap.precision_failure.ci95_low    bootstrap.precision_failure.std    bootstrap.recall_failure.ci95_high    bootstrap.recall_failure.ci95_low    bootstrap.recall_failure.std    calibration.brier_constant_prior    calibration.mean_predicted_score    calibration.observed_failure_rate    config    dataset_version    decision_threshold    evaluated_on    metrics.accuracy    metrics.average_precision    metrics.balanced_accuracy    metrics.brier_score    metrics.confusion_matrix.fn    metrics.confusion_matrix.fp    metrics.confusion_matrix.tn    metrics.confusion_matrix.tp    metrics.f1_failure    metrics.f1_macro    metrics.n_failures    metrics.n_samples    metrics.precision_failure    metrics.recall_failure    metrics.roc_auc    metrics.threshold    validation_set_sha256
+reports\metrics\validation.json  b08daf0ec92d35c00bfd9e3062db4ab26f7527c4b268d9402d87375f823486f0  0.89684                                  0.71441                                 0.048                              0.81023                         0.72759                        0.02082                   0.50549                                  0.35999                                 0.03669                            0.92157                               0.725                                0.05322                         0.03284                             0.14968                             0.034                                C1        D1                 0.5                   validation      0.95667             0.80872                      0.89244                      0.03701                9                              56                             1393                           42                             0.56376               0.77048             51                    1500                 0.42857                      0.82353                   0.952              0.5                  4c5ce5eecb78a3a4b3fff88ff8a2b44a5c1f0c66f0202d0efeb7b30016a34c7a
+
+$ dvc params diff HEAD~3 (before DVC)
+Path         Param                      HEAD~3                  workspace
+params.yaml  features.engineered        True                    True
+params.yaml  model.architecture         RandomForestClassifier  RandomForestClassifier
+params.yaml  model.class_weight         balanced                balanced
+params.yaml  model.config_name          C1                      C1
+params.yaml  model.max_depth            5                       5
+params.yaml  model.n_estimators         100                     100
+params.yaml  model.random_state         42                      42
+params.yaml  seed                       42                      42
+params.yaml  split.d1_fraction_of_pool  0.7                     0.7
+params.yaml  split.test_size            0.15                    0.15
+params.yaml  split.validation_size      0.15                    0.15
+
+$ sha256sum models/model.joblib bundle/model.joblib
+b08daf0ec92d35c00bfd9e3062db4ab26f7527c4b268d9402d87375f823486f0 *models/model.joblib
+b08daf0ec92d35c00bfd9e3062db4ab26f7527c4b268d9402d87375f823486f0 *bundle/model.joblib

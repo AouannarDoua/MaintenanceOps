@@ -74,3 +74,23 @@ def test_data_and_models_are_git_ignored_without_hiding_pointers() -> None:
     assert {"/data/**/*.csv", "/data/**/*.zip", "/models/*"} <= set(rules)
     # A `/data/<dir>/*` rule makes DVC skip the directory and lose its *.dvc pointers.
     assert not [r for r in rules if r.startswith("/data/") and r.endswith("/*")]
+
+
+def test_git_ignores_data_but_not_pointers_or_manifests() -> None:
+    """Behavioural check with Git itself (works without the data files)."""
+    import shutil
+    import subprocess
+
+    if shutil.which("git") is None:
+        pytest.skip("git not available")
+    data = ["data/raw/ai4i2020.csv", "data/splits/test.csv", "data/train/train.csv"]
+    data += ["data/processed/train.csv", "models/model.joblib"]
+    kept = ["data/raw/ai4i2020.csv.dvc", "data/train/manifest.json", "dvc.lock"]
+    result = subprocess.run(
+        ["git", "check-ignore", "--no-index", *data, *kept],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert sorted(result.stdout.split()) == sorted(data)
