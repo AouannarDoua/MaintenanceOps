@@ -28,7 +28,9 @@ Final-year AI engineering project, ENIAD Berkane:
 | 2 | Dataset download, EDA, data validation, frozen splits (D1 active) | Done ([docs/DATA_CARD.md](docs/DATA_CARD.md)) |
 | 3 | Preprocessing pipeline, model comparison, C1 trained on D1 | Done ([docs/MODEL_SELECTION.md](docs/MODEL_SELECTION.md)) |
 | 4 | Evaluation (baselines, errors, thresholds, calibration), benchmark, frozen promotion policy | Done ([docs/MODEL_SELECTION.md](docs/MODEL_SELECTION.md) §6-11) |
-| 5+ | API, tests, DVC, MLflow, CT, monitoring | Planned |
+| 5 | FastAPI backend: prediction, history, statistics, Model Card, performance, health, metrics | Done |
+| 6-9 | React + TypeScript + Tailwind web application (6 pages), frontend and end-to-end local tests | Planned |
+| 10-14 | DVC, MLflow registry, Continuous Training, Prometheus, demonstration scenarios | Planned |
 
 ## Data
 
@@ -104,11 +106,24 @@ python -m pytest
 
 On Linux/macOS, activate with `source .venv/bin/activate`.
 
+## Run the API locally
+
+The API serves a **bundle** (model + metadata + evaluation reports, integrity-checked at startup):
+
+```powershell
+python -m ml.evaluate --no-figures   # validation report of the trained model (needs data/ and models/)
+python -m ml.package                 # writes bundle/ (git-ignored)
+python -m uvicorn app.main:app --port 8000 --no-access-log
+```
+
+Then open http://localhost:8000/docs. The prediction history is stored in `var/maintenanceops.db` (SQLite, git-ignored).
+`risk_score` is a model score, **not a calibrated probability**. Configuration: [.env.example](.env.example); API contract: [docs/DEVOPS_HANDOFF.md](docs/DEVOPS_HANDOFF.md) §2-4.
+
 ## Dependencies
 
 | File | Purpose |
 |---|---|
-| `requirements.txt` | Serving only (FastAPI image): FastAPI, Uvicorn, Pydantic, scikit-learn, pandas, NumPy, joblib, prometheus-client |
+| `requirements.txt` | Serving only (FastAPI image): FastAPI, Uvicorn, Pydantic, SQLAlchemy, scikit-learn, pandas, NumPy, joblib, prometheus-client |
 | `requirements-ml.txt` | Training and MLOps: the serving stack plus XGBoost, MLflow, DVC (S3), Matplotlib, Seaborn, psutil |
 | `requirements-dev.txt` | Tests and tooling: pytest, pytest-cov, httpx, ruff, Jupyter kernel |
 

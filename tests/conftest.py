@@ -49,8 +49,7 @@ def make_raw_frame(n_rows: int = 1000, failure_rate: float = 0.1, seed: int = 0)
     return frame[list(RAW_COLUMNS)]
 
 
-@pytest.fixture
-def workspace(tmp_path: Path) -> dict[str, Path]:
+def make_workspace(root: Path) -> dict[str, Path]:
     """Prepared train/validation CSVs, a D1 manifest and a fast params.yaml (15 trees)."""
     import yaml
 
@@ -58,18 +57,24 @@ def workspace(tmp_path: Path) -> dict[str, Path]:
     from ml.prepare_data import clean_raw, write_csv
 
     frame = clean_raw(make_raw_frame(n_rows=800, seed=11))
-    write_csv(frame.iloc[:600], tmp_path / "train.csv")
-    write_csv(frame.iloc[600:], tmp_path / "validation.csv")
-    write_json(tmp_path / "manifest.json", {"dataset_version": "D1", "sha256": "abc", "rows": 600})
+    write_csv(frame.iloc[:600], root / "train.csv")
+    write_csv(frame.iloc[600:], root / "validation.csv")
+    write_json(root / "manifest.json", {"dataset_version": "D1", "sha256": "abc", "rows": 600})
     params = yaml.safe_load((REPO_ROOT / "params.yaml").read_text(encoding="utf-8"))
     params["model"]["n_estimators"] = 15
-    (tmp_path / "params.yaml").write_text(yaml.safe_dump(params), encoding="utf-8")
+    (root / "params.yaml").write_text(yaml.safe_dump(params), encoding="utf-8")
     return {
-        "root": tmp_path,
-        "train": tmp_path / "train.csv",
-        "validation": tmp_path / "validation.csv",
-        "params": tmp_path / "params.yaml",
+        "root": root,
+        "train": root / "train.csv",
+        "validation": root / "validation.csv",
+        "params": root / "params.yaml",
     }
+
+
+@pytest.fixture
+def workspace(tmp_path: Path) -> dict[str, Path]:
+    """A fresh :func:`make_workspace` in the test's temporary directory."""
+    return make_workspace(tmp_path)
 
 
 def run_train(ws: dict[str, Path], output: str = "models") -> dict:

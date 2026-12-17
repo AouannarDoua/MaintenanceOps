@@ -7,7 +7,14 @@ import pandas as pd
 import pytest
 
 from ml import evaluation_study, plots
-from ml.evaluate import bootstrap_intervals, calibration_summary, evaluate, threshold_sweep
+from ml.evaluate import (
+    bootstrap_intervals,
+    calibration_summary,
+    curve_points,
+    evaluate,
+    score_bands,
+    threshold_sweep,
+)
 from ml.io_utils import read_json
 from ml.preprocess import build_pipeline, split_features_target
 from tests.conftest import make_raw_frame
@@ -30,6 +37,8 @@ def test_evaluate_writes_report_and_figures(trained, tmp_path: Path) -> None:
     )
     assert len(report["validation_set_sha256"]) == 64
     assert {"f1_macro", "recall_failure", "average_precision"} <= set(report["metrics"])
+    assert report["curves"]["roc"][0]["fpr"] == 0.0 and report["curves"]["roc"][-1]["tpr"] == 1.0
+    assert sum(band["n"] for band in report["score_bands"]) == report["metrics"]["n_samples"]
     for name in ("eval_confusion_matrix.png", "eval_roc_pr.png", "eval_calibration.png"):
         assert (tmp_path / "figs" / name).stat().st_size > 1000
 
@@ -135,3 +144,31 @@ def test_plot_helpers_write_png(tmp_path: Path) -> None:
         ),
     ]
     assert all(p.stat().st_size > 1000 for p in paths)
+
+
+def test_curve_points_are_real_and_thinned() -> None:
+    curves = curve_points(Y, SCORES, max_points=20)
+    roc, pr = curves["roc"], curves["pr"]
+    assert len(roc) <= 20 and len(pr) <= 20
+    assert (roc[0]["fpr"], roc[0]["tpr"]) == (0.0, 0.0)
+    assert (roc[-1]["fpr"], roc[-1]["tpr"]) == (1.0, 1.0)
+    assert all(a["fpr"] <= b["fpr"] for a, b in zip(roc, roc[1:], strict=False))
+    assert pr[0]["recall"] == 1.0 and pr[-1]["recall"] == 0.0
+    assert all(0.0 <= point["threshold"] <= 1.0 for point in roc + pr)
+    untouched = curve_points(Y, SCORES, max_points=10_000)
+    assert len(untouched["pr"]) > len(pr)
+
+
+def test_score_bands_cover_unit_interval_and_count_failures() -> None:
+    bands = score_bands(Y, SCORES, n_bands=5)
+    assert bands[0]["low"] == 0.0 and bands[-1]["high"] == 1.0
+    assert all(a["high"] == b["low"] for a, b in zip(bands, bands[1:], strict=False))
+    assert sum(b["n"] for b in bands) == len(Y)
+    assert sum(b["failures"] for b in bands) == int(Y.sum())
+    assert bands[-1]["observed_failure_rate"] > bands[0]["observed_failure_rate"]
+
+
+def test_score_bands_handle_ties_and_empty_bands() -> None:
+    bands = score_bands(np.array([0, 1, 0, 1]), np.array([0.2, 0.2, 0.2, 0.2]), n_bands=4)
+    assert sum(b["n"] for b in bands) == 4
+    assert all(b["observed_failure_rate"] in (None, 0.5) for b in bands)

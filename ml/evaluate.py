@@ -4,7 +4,8 @@ Inputs : ``models/model.joblib``, ``models/metadata.json`` (decision threshold),
          ``data/processed/validation.csv``.
 Outputs: ``reports/metrics/validation.json`` - metrics, threshold sweep, bootstrap
          confidence intervals and the validation-set hash (candidates may only be
-         compared to the champion on the same validation set);
+         compared to the champion on the same validation set), real ROC / PR curve
+         points and observed failure rate per score band (served by the API);
          ``reports/figures/eval_*.png`` - confusion matrix, ROC, PR and calibration.
 
 The test set is never read here.
@@ -23,6 +24,7 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.calibration import calibration_curve
+from sklearn.metrics import precision_recall_curve, roc_curve
 
 from ml.config import METADATA_FILE, MODEL_FILE, MODELS_DIR, PROCESSED_DIR, REPO_ROOT
 from ml.features import TARGET
@@ -104,6 +106,58 @@ def calibration_summary(y_true: Any, y_score: Any, n_bins: int = 10) -> dict[str
     }
 
 
+def _thin(rows: list[dict], max_points: int) -> list[dict]:
+    """Keep at most ``max_points`` evenly spaced rows, always keeping the first and last."""
+    if len(rows) <= max_points:
+        return rows
+    idx = np.unique(np.linspace(0, len(rows) - 1, max_points).round().astype(int))
+    return [rows[i] for i in idx]
+
+
+def curve_points(y_true: Any, y_score: Any, max_points: int = 200) -> dict[str, list[dict]]:
+    """Real ROC and Precision-Recall curve points (for charts), thinned for transport."""
+    fpr, tpr, roc_thr = roc_curve(y_true, y_score)
+    precision, recall, pr_thr = precision_recall_curve(y_true, y_score)
+    roc = [
+        {"fpr": float(f), "tpr": float(t), "threshold": float(min(th, 1.0))}
+        for f, t, th in zip(fpr, tpr, roc_thr, strict=True)
+    ]
+    pr_thresholds = [*pr_thr.tolist(), 1.0]  # last PR point has no threshold
+    pr = [
+        {"recall": float(r), "precision": float(p), "threshold": float(th)}
+        for r, p, th in zip(recall, precision, pr_thresholds, strict=True)
+    ]
+    return {"roc": _thin(roc, max_points), "pr": _thin(pr, max_points)}
+
+
+def score_bands(y_true: Any, y_score: Any, n_bands: int = 10) -> list[dict[str, Any]]:
+    """Observed failure rate per score band (quantile edges) on the validation set.
+
+    Used by the API to put a single score in context ("in validation, k of n machines with
+    a score in this band actually failed"). Bands cover [0, 1] without gaps.
+    """
+    y_true = np.asarray(y_true).astype(int)
+    y_score = np.asarray(y_score, dtype=float)
+    inner = np.unique(np.quantile(y_score, np.linspace(0, 1, n_bands + 1))[1:-1])
+    edges = np.concatenate([[0.0], inner, [1.0]])
+    band_of = np.clip(np.searchsorted(edges, y_score, side="right") - 1, 0, len(edges) - 2)
+    bands = []
+    for i in range(len(edges) - 1):
+        mask = band_of == i
+        n = int(mask.sum())
+        failures = int(y_true[mask].sum())
+        bands.append(
+            {
+                "low": float(edges[i]),
+                "high": float(edges[i + 1]),
+                "n": n,
+                "failures": failures,
+                "observed_failure_rate": failures / n if n else None,
+            }
+        )
+    return bands
+
+
 def evaluate(
     model_dir: Path = MODELS_DIR,
     validation_csv: Path = PROCESSED_DIR / "validation.csv",
@@ -130,6 +184,8 @@ def evaluate(
         "bootstrap": bootstrap_intervals(y_val, scores, threshold, n_resamples),
         "threshold_sweep": threshold_sweep(y_val, scores),
         "calibration": calibration_summary(y_val, scores),
+        "curves": curve_points(y_val, scores),
+        "score_bands": score_bands(y_val, scores),
     }
     write_json(metrics_dir / "validation.json", report)
     if figures_dir is not None:

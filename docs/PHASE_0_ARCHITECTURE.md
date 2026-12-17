@@ -358,6 +358,24 @@ Les benchmarks de la phase 4 seront mesurés sur mon PC (i7-12850HX), **puis** d
 
 ## 12. Planning révisé : 8 jours, travail en parallèle
 
+> **Mise à jour du 2026-12-17 : application web complète et nouvelle répartition.**
+> Doua prend en charge toute l'application web (frontend React + TypeScript + Tailwind et backend FastAPI), en plus du ML et du MLOps ; Imane garde le DevOps & Cloud. Le développement complet du backend et du frontend est intercalé **avant** la finalisation du MLOps. Les phases 0 à 4 sont inchangées ; la suite est renumérotée :
+>
+> | Phase | Contenu |
+> |---|---|
+> | 5 | Backend FastAPI : prédiction, historique (SQLAlchemy/SQLite), statistiques, Model Card, performances, santé, `/metrics` de base, erreurs, logs JSON |
+> | 6 | Socle frontend (Vite, React, TypeScript, Tailwind, routage, client API) ; pages Dashboard et System Health |
+> | 7 | Pages Prediction et Prediction History |
+> | 8 | Pages Model Performance et Model Information |
+> | 9 | Tests backend + frontend, exécution complète en local, handoff frontend |
+> | 10 | DVC (remote S3 fourni par Imane) |
+> | 11 | MLflow : tracking et Model Registry |
+> | 12 | Continuous Training, promotion, packaging, contrat CT → CD |
+> | 13 | Instrumentation Prometheus complète, Model Card dynamique |
+> | 14 | Scénarios A, B, C, D, preuves, rapport |
+>
+> Le tableau de la piste Doua ci-dessous conserve l'ancienne numérotation (historique de la décision du 2026-12-16).
+
 La première estimation (≈ 17,5 jours en séquentiel) a été ramenée à **8 jours** à la demande de Doua (2026-12-16). Trois leviers rendent cette durée possible :
 - Doua et Imane travaillent **en parallèle**.
 - Le contrat d'interface (`docs/DEVOPS_HANDOFF.md`) est livré **dès le jour 1**, pour qu'Imane n'attende pas la fin de la partie ML.
