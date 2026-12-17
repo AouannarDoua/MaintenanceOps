@@ -1,0 +1,23 @@
+{
+  "dataset": "train_isolation",
+  "schema": "prepared",
+  "passed": true,
+  "n_rows": 4900,
+  "n_columns": 0,
+  "n_errors": 0,
+  "checks": [
+    {
+      "name": "train_disjoint_from_heldout",
+      "passed": true,
+      "severity": "error",
+      "message": "training set shares no row with validation/test",
+      "details": {
+        "overlaps": {
+          "train&validation": 0,
+          "train&test": 0,
+          "validation&test": 0
+        }
+      }
+    }
+  ]
+}

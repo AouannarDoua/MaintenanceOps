@@ -70,16 +70,19 @@ Le modèle est **immuable dans l'image** : `MODEL_DIR/model.joblib` et `MODEL_DI
 }
 ```
 
-| Champ | Type | Contraintes (provisoires, ajustées sur l'EDA en phase 2) |
-|---|---|---|
-| `product_type` | string | `"L"`, `"M"` ou `"H"` |
-| `air_temperature` | number (K) | Fini, plage physique plausible |
-| `process_temperature` | number (K) | Fini, plage physique plausible |
-| `rotational_speed` | number (rpm) | Fini, > 0 |
-| `torque` | number (Nm) | Fini, ≥ 0 |
-| `tool_wear` | number (min) | Fini, ≥ 0 |
+| Champ | Type | Contrainte ✅ (fixée en phase 2, source : `ml/features.py`) | Plage observée dans les données |
+|---|---|---|---|
+| `product_type` | string | `"L"`, `"M"` ou `"H"` | L 60 %, M 30 %, H 10 % |
+| `air_temperature` | number (K) | 250 ≤ x ≤ 350 | 295,3 – 304,5 |
+| `process_temperature` | number (K) | 250 ≤ x ≤ 400 **et** ≥ `air_temperature` | 305,7 – 313,8 |
+| `rotational_speed` | number (rpm) | 1 ≤ x ≤ 5 000 | 1 168 – 2 886 |
+| `torque` | number (Nm) | 0 ≤ x ≤ 150 | 3,8 – 76,6 |
+| `tool_wear` | number (min) | 0 ≤ x ≤ 500 | 0 – 253 |
 
-Les champs supplémentaires sont **refusés**. Les valeurs `NaN` et `Infinity` sont refusées.
+- Les champs supplémentaires sont **refusés**. Les valeurs `NaN` et `Infinity` sont refusées.
+- Les entiers sont acceptés pour les champs numériques (`1500` comme `1500.0`).
+- Côté frontend, Imane peut reprendre ces bornes pour une validation immédiate. **L'API reste la référence.**
+- Les bornes rejettent les valeurs physiquement impossibles. Pour une valeur hors de la plage observée mais dans les bornes, la prédiction est une **extrapolation**. Le frontend peut l'afficher comme un avertissement (proposition à discuter).
 
 ### `POST /predict` — réponse 200
 
@@ -182,7 +185,7 @@ python scripts/check_env.py   # functional environment check
 - **Authentification CI : GitHub Actions OIDC** (`aws-actions/configure-aws-credentials`, `permissions: id-token: write`). Le trust est limité au dépôt et à la branche `main` (`token.actions.githubusercontent.com:sub = repo:<owner>/MaintenanceOps:ref:refs/heads/main`). **Aucune clé d'accès** n'est stockée dans GitHub.
 - Deux rôles à privilèges minimaux : `maintenanceops-ct` et `maintenanceops-cd`.
 - Bucket : chiffrement SSE-S3, blocage de l'accès public, versioning activé (protection des releases).
-- Volume attendu : quelques dizaines de Mo.
+- Volume des données **mesuré** en phase 2 : 1,10 Mo au total (1 096 378 octets : fichier brut de 0,52 Mo, quatre partitions, D1 et manifestes). Les artefacts de modèle seront mesurés en phase 4. Total attendu : quelques dizaines de Mo.
 - **En attente** : le nom du compte GitHub propriétaire (nécessaire au trust OIDC).
 
 ## 9. Besoins MLflow 🟡 (MLflow sur K3s, provisoire)
@@ -261,3 +264,4 @@ Le digest est enregistré comme tag de la version MLflow et comme annotation du 
 | Date | Version | Changement |
 |---|---|---|
 | 2026-12-16 | 0.1 | Création : contrats d'API, exécution, variables, S3/IAM, MLflow, CT→CD, métriques (provisoires) |
+| 2026-12-17 | 0.2 | Phase 2 : bornes d'entrée de `/predict` fixées (§4) ; données décrites dans [DATA_CARD.md](DATA_CARD.md) ; volume DVC/S3 mesuré (§8) |

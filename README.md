@@ -25,7 +25,27 @@ Final-year AI engineering project, ENIAD Berkane:
 |---|---|---|
 | 0 | Requirements analysis and architecture | Done ([docs/PHASE_0_ARCHITECTURE.md](docs/PHASE_0_ARCHITECTURE.md)) |
 | 1 | Git, Python 3.12 environment, project structure, dependencies | Done |
-| 2+ | Data, EDA, training, API, tests, DVC, MLflow, CT, monitoring | Planned |
+| 2 | Dataset download, EDA, data validation, frozen splits (D1 active) | Done ([docs/DATA_CARD.md](docs/DATA_CARD.md)) |
+| 3+ | Training, evaluation, API, tests, DVC, MLflow, CT, monitoring | Planned |
+
+## Data
+
+- **Source**: UCI AI4I 2020 (CC BY 4.0, synthetic), 10,000 rows, 339 failures (3.39%).
+- **Features (6)**: `product_type`, `air_temperature`, `process_temperature`, `rotational_speed`,
+  `torque`, `tool_wear`. Identifiers (`UDI`, `Product ID`) and failure-mode flags
+  (`TWF`, `HDF`, `PWF`, `OSF`, `RNF`, target leakage) are excluded.
+- **Frozen stratified splits (seed 42)**: D1 4,900 · reserve 2,100 (D2 = D1 + reserve) ·
+  validation 1,500 · test 1,500 (final report only). No overlap between partitions.
+- **Active training set**: D1. D2 is built only for Continuous Training scenario A.
+
+```powershell
+python -m ml.download_data
+python -m ml.split_data
+python -m ml.build_training_set --version D1
+python -m ml.validate_data --stage all
+```
+
+Exploratory analysis: [notebooks/01_eda.ipynb](notebooks/01_eda.ipynb), figures in `reports/figures/`.
 
 ## Quick start (Windows PowerShell)
 
@@ -53,4 +73,5 @@ All versions are pinned and verified with Python 3.12.10 (`scripts/check_env.py`
 ## Documentation
 
 - [Phase 0 — analysis and architecture](docs/PHASE_0_ARCHITECTURE.md)
+- [Data card — source, license, quality, splits](docs/DATA_CARD.md)
 - [DevOps handoff (contract with the DevOps & Cloud part)](docs/DEVOPS_HANDOFF.md)
