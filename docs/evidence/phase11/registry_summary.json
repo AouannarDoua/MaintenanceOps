@@ -1,0 +1,24 @@
+{
+  "tracking_uri": "http://127.0.0.1:5000",
+  "registered_model": "maintenanceops-failure-classifier",
+  "aliases": {
+    "champion": "1",
+    "candidate": null
+  },
+  "versions": [
+    {
+      "version": "1",
+      "run_id": "b6e5eb93fd2c40d592217c81eba7a86a",
+      "status": "READY",
+      "tags": {
+        "artifact_sha256": "b08daf0ec92d35c00bfd9e3062db4ab26f7527c4b268d9402d87375f823486f0",
+        "config": "C1",
+        "dataset_version": "D1",
+        "git_commit": "29b3eba94505323ab5b0ab577c45337a2c3504ae",
+        "dvc_train_data_md5": "e56f12fd07a3d5a03afd3fb87c0145bc",
+        "promotion_status": "accepted",
+        "deployment_smoke_test": "passed"
+      }
+    }
+  ]
+}

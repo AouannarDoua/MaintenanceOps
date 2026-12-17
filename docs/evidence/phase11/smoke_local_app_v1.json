@@ -1,0 +1,62 @@
+{
+  "ok": true,
+  "frontend_url": "http://localhost:5173",
+  "api_url": "http://localhost:5173/api",
+  "checks": [
+    {
+      "name": "frontend index served",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "SPA fallback on a client route",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "GET /health",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "GET /ready (model loaded)",
+      "ok": true,
+      "detail": "v1"
+    },
+    {
+      "name": "GET /model-card matches /ready",
+      "ok": true,
+      "detail": "model_version=v1"
+    },
+    {
+      "name": "expected model version served",
+      "ok": true,
+      "detail": "served v1, expected v1"
+    },
+    {
+      "name": "expected artifact served",
+      "ok": true,
+      "detail": "served b08daf0ec92d35c00bfd9e3062db4ab26f7527c4b268d9402d87375f823486f0, expected b08daf0ec92d35c00bfd9e3062db4ab26f7527c4b268d9402d87375f823486f0"
+    },
+    {
+      "name": "GET /model/input-schema",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "invalid input rejected (422 envelope)",
+      "ok": true,
+      "detail": "HTTP 422, fields=['process_temperature', 'tool_wear']"
+    },
+    {
+      "name": "CSV export",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "GET /model/performance (test set unused)",
+      "ok": true,
+      "detail": "HTTP 200"
+    }
+  ]
+}

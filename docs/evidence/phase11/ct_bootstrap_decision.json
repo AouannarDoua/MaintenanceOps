@@ -1,0 +1,119 @@
+{
+  "promote": true,
+  "policy_version": 1,
+  "candidate": {
+    "config": "C1",
+    "dataset_version": "D1",
+    "artifact_sha256": "b08daf0ec92d35c00bfd9e3062db4ab26f7527c4b268d9402d87375f823486f0"
+  },
+  "champion_present": false,
+  "failed_checks": [],
+  "checks": [
+    {
+      "check": "evaluated_on_validation",
+      "passed": true,
+      "observed": "validation",
+      "required": "validation"
+    },
+    {
+      "check": "decision_threshold_candidate_metadata",
+      "passed": true,
+      "observed": 0.5,
+      "required": "== 0.5"
+    },
+    {
+      "check": "decision_threshold_candidate_evaluation",
+      "passed": true,
+      "observed": 0.5,
+      "required": "== 0.5"
+    },
+    {
+      "check": "evaluation_matches_artifact",
+      "passed": true,
+      "observed": "b08daf0ec92d35c00bfd9e3062db4ab26f7527c4b268d9402d87375f823486f0",
+      "required": "== candidate metadata artifact_sha256"
+    },
+    {
+      "check": "data_validation_passed",
+      "passed": true,
+      "observed": {
+        "train": true,
+        "train_isolation": true,
+        "validation": true
+      },
+      "required": "all reports passed (at least one report)"
+    },
+    {
+      "check": "tests_passed",
+      "passed": true,
+      "observed": true,
+      "required": "true"
+    },
+    {
+      "check": "test_coverage",
+      "passed": true,
+      "observed": 0.9454,
+      "required": ">= 0.9"
+    },
+    {
+      "check": "min_f1_macro",
+      "passed": true,
+      "observed": 0.7704796856866424,
+      "required": ">= 0.7"
+    },
+    {
+      "check": "min_recall_failure",
+      "passed": true,
+      "observed": 0.8235294117647058,
+      "required": ">= 0.7"
+    },
+    {
+      "check": "min_average_precision",
+      "passed": true,
+      "observed": 0.808719473472726,
+      "required": ">= 0.7"
+    },
+    {
+      "check": "champion_exists",
+      "passed": true,
+      "observed": null,
+      "required": "no champion: first model, floors only"
+    },
+    {
+      "check": "benchmark_matches_artifact",
+      "passed": true,
+      "observed": "b08daf0ec92d35c00bfd9e3062db4ab26f7527c4b268d9402d87375f823486f0",
+      "required": "== candidate metadata artifact_sha256"
+    },
+    {
+      "check": "max_artifact_size_mb",
+      "passed": true,
+      "observed": 0.1445,
+      "required": "<= 25.0"
+    },
+    {
+      "check": "max_training_seconds",
+      "passed": true,
+      "observed": 0.259,
+      "required": "<= 300.0"
+    },
+    {
+      "check": "max_cold_start_seconds",
+      "passed": true,
+      "observed": 1.7647,
+      "required": "<= 30.0"
+    },
+    {
+      "check": "max_inference_p95_ms",
+      "passed": true,
+      "observed": 7.4284,
+      "required": "<= 100.0"
+    },
+    {
+      "check": "max_inference_peak_memory_mb",
+      "passed": true,
+      "observed": 168.8242,
+      "required": "<= 300.0"
+    }
+  ]
+}

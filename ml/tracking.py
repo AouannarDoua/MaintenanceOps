@@ -201,9 +201,9 @@ def log_training_run(
         for path in report_files or []:
             if path.is_file():
                 mlflow.log_artifact(str(path), "reports")
-        for name in ("params.yaml", "dvc.lock", "promotion_policy.yaml"):
-            if (repo_root / name).is_file():
-                mlflow.log_artifact(str(repo_root / name), "config")
+        for config_file in ("params.yaml", "dvc.lock", "promotion_policy.yaml"):
+            if (repo_root / config_file).is_file():
+                mlflow.log_artifact(str(repo_root / config_file), "config")
     LOGGER.info("logged run %s (%s)", run.info.run_id, name)
     return run.info.run_id
 

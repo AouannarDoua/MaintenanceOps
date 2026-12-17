@@ -1,0 +1,41 @@
+{
+  "started_at": "2026-12-17T16:12:21.312295+00:00",
+  "changes": null,
+  "candidate": {
+    "config": "C1",
+    "dataset_version": "D1",
+    "params": {
+      "n_estimators": 100,
+      "max_depth": 5,
+      "random_state": 42,
+      "class_weight": "balanced"
+    },
+    "artifact_sha256": "b08daf0ec92d35c00bfd9e3062db4ab26f7527c4b268d9402d87375f823486f0",
+    "git_commit": "29b3eba94505323ab5b0ab577c45337a2c3504ae",
+    "dvc_hash": "e56f12fd07a3d5a03afd3fb87c0145bc"
+  },
+  "gates": {
+    "tests_passed": true,
+    "coverage": 0.9454
+  },
+  "mlflow_run_id": "b6e5eb93fd2c40d592217c81eba7a86a",
+  "champion": null,
+  "decision": {
+    "promote": true,
+    "failed_checks": [],
+    "policy_version": 1
+  },
+  "status": "accepted",
+  "release": {
+    "model_version": "v1",
+    "registered_model": "maintenanceops-failure-classifier",
+    "registry_version": "1",
+    "mlflow_run_id": "b6e5eb93fd2c40d592217c81eba7a86a",
+    "bundle_local_path": "var/releases/v1",
+    "bundle_mlflow_uri": "runs:/b6e5eb93fd2c40d592217c81eba7a86a/bundle",
+    "bundle_manifest_sha256": "236623fb55e18a8c21d7822273f8903f03f07a42b90beb0a051ca2acc73393b6",
+    "artifact_sha256": "b08daf0ec92d35c00bfd9e3062db4ab26f7527c4b268d9402d87375f823486f0",
+    "git_sha": "43c8ad2b4fbd614911f00a297f1356570a5d4e23"
+  },
+  "finished_at": "2026-12-17T16:14:29.950777+00:00"
+}
