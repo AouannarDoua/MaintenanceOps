@@ -2,7 +2,7 @@
   "dataset": "train",
   "schema": "prepared",
   "passed": true,
-  "n_rows": 4900,
+  "n_rows": 7000,
   "n_columns": 8,
   "n_errors": 0,
   "checks": [
@@ -31,7 +31,7 @@
       "severity": "error",
       "message": "at least 100 rows",
       "details": {
-        "rows": 4900
+        "rows": 7000
       }
     },
     {
@@ -119,10 +119,10 @@
       "message": "class distribution (informational)",
       "details": {
         "counts": {
-          "0": 4734,
-          "1": 166
+          "0": 6763,
+          "1": 237
         },
-        "failure_rate": 0.033878
+        "failure_rate": 0.033857
       }
     },
     {

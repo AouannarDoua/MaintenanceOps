@@ -2,7 +2,7 @@
   "dataset": "train_isolation",
   "schema": "prepared",
   "passed": true,
-  "n_rows": 4900,
+  "n_rows": 7000,
   "n_columns": 0,
   "n_errors": 0,
   "checks": [
