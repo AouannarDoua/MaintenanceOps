@@ -42,6 +42,21 @@ Les tests frontend simulent l'API avec MSW **uniquement dans les tests** ; aucun
 | Build de production | réussi ; pages chargées à la demande (Recharts seulement pour les pages à graphiques) | [frontend_build.txt](evidence/phase9/frontend_build.txt) |
 | Smoke test à travers le build de production | **13/13** ; score 0,0545 pour l'exemple du contrat (identique aux phases 4 et 5) | [smoke_test_frontend_proxy.json](evidence/phase9/smoke_test_frontend_proxy.json) |
 
+## 3 bis. Résultats finaux (phase 14, 2026-12-17)
+
+| Vérification | Résultat | Preuve |
+|---|---|---|
+| Ruff check / format | 0 erreur | [final_backend_pytest.txt](evidence/phase14/final_backend_pytest.txt) |
+| Pytest | **327 tests réussis** (336 s, machine chargée) ; couverture **93 %** (`app` + `ml`, branches incluses ; seuil de la politique : 90 %) | idem |
+| ESLint / TypeScript | 0 problème / 0 erreur | [final_frontend_checks.txt](evidence/phase14/final_frontend_checks.txt) |
+| Vitest | **71 tests réussis** ; couverture **95,8 %** des instructions, 90,1 % des branches | idem |
+| Build de production | réussi | idem |
+| Smoke test de l'application locale servant v3 | **12/12** via le proxy du frontend (`--skip-predict` : rien n'est écrit dans l'historique local) | [final_smoke_local_app_v3.json](evidence/phase14/final_smoke_local_app_v3.json) |
+
+Nouveaux tests depuis la phase 9 : DVC (pipeline, ignore), MLflow (`tracking`), CT (cycle complet simulé, workflow `ct.yml`), métriques Prometheus (phase 13) et cohérence des règles d'alerte, protocole d'évaluation finale (gel avant lecture du test, une seule évaluation).
+
+**Isolation** : la fixture de session `protect_real_artifacts` (`tests/conftest.py`) force pour toute la suite une base SQLite en mémoire, un MLflow SQLite temporaire et un `MODEL_DIR` inexistant. Elle calcule aussi l'empreinte de `bundle/`, `models/`, `reports/`, `data/`, `dvc.lock`, `params.yaml`, `promotion_policy.yaml`, `var/maintenanceops.db`, `var/mlflow/artifacts`, `var/releases`, `var/staging` et `var/dvc-remote`, avant et après la suite, et **échoue** si un seul fichier a changé (`tests/unit/test_isolation_guard.py`). Les tests écrivent uniquement dans des répertoires temporaires (`tmp_path`).
+
 ## 4. Intégration manuelle réalisée (phase 9)
 
 Pile isolée : API sur le port 8010 avec une base SQLite temporaire, build de production servi par `vite preview` (port 4173) avec le proxy `/api`. La base de l'utilisatrice n'a pas été modifiée par ces essais.

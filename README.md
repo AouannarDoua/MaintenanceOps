@@ -37,7 +37,9 @@ Final-year AI engineering project, ENIAD Berkane:
 | 11 | MLflow tracking and Model Registry (`candidate` / `champion` aliases); stable C1 registered as v1 champion after a passing smoke test | Done ([docs/MLFLOW.md](docs/MLFLOW.md)) |
 | 12 | Continuous Training: change detection, frozen promotion policy v1, release, CT → CD contract, `ct.yml` (enabled once the DevOps infrastructure exists) | Done ([docs/CONTINUOUS_TRAINING.md](docs/CONTINUOUS_TRAINING.md)) |
 | 13 | Prometheus metrics completed (failures, rejected fields, model and app identity), PromQL and alert rules for DevOps, Model Card with registry / DVC / MLflow identifiers | Done ([docs/MONITORING.md](docs/MONITORING.md)) |
-| 14 | Demonstration scenarios A-D, final test evaluation | Planned |
+| 14 | Scenarios A-D run for real (data change, config change, docs-only change, rejected candidate); champion v3 (C2/D2); one-time final evaluation on the test set | Done ([docs/SCENARIOS.md](docs/SCENARIOS.md), [docs/MODEL_CARD.md](docs/MODEL_CARD.md)) |
+
+The web application, ML and MLOps part is complete locally. Docker, CI/CD, AWS, Kubernetes, Prometheus/Grafana/Alertmanager, Playwright E2E and SonarQube Cloud are owned by DevOps and **pending integration**: see [docs/DEVOPS_HANDOFF.md](docs/DEVOPS_HANDOFF.md) §15. Nothing has been deployed to the cloud.
 
 ## Data
 
@@ -47,7 +49,7 @@ Final-year AI engineering project, ENIAD Berkane:
   (`TWF`, `HDF`, `PWF`, `OSF`, `RNF`, target leakage) are excluded.
 - **Frozen stratified splits (seed 42)**: D1 4,900 · reserve 2,100 (D2 = D1 + reserve) ·
   validation 1,500 · test 1,500 (final report only). No overlap between partitions.
-- **Active training set**: D1. D2 is built only for Continuous Training scenario A.
+- **Active training set**: D2 since scenario A (phase 14); D1 was the training set of phases 2-13.
 
 ```powershell
 python -m ml.download_data
@@ -73,6 +75,18 @@ One scikit-learn `Pipeline` saved as one joblib artifact: physics features (`tem
 Recall 95% bootstrap interval of C1: [0.725, 0.922]. With 51 failures, one failure is 0.02
 of recall. The test set is never used for selection or promotion.
 
+### Current champion: v3 (C2 = Random Forest `max_depth` 8, trained on D2)
+
+Promoted by the Continuous Training pipeline in scenario B, after a staging smoke test.
+Test set evaluated **once**, after the selection was frozen and committed ([docs/SCENARIOS.md](docs/SCENARIOS.md)).
+
+| Threshold 0.5 | F1 macro | Recall (failure) | Precision (failure) | Average Precision | FN / FP |
+|---|---|---|---|---|---|
+| Validation (selection) | 0.845 | 0.784 | 0.635 | 0.840 | 11 / 23 |
+| Test (final, 51 failures) | 0.874 [0.838, 0.911] | 0.961 [0.902, 1.000] | 0.628 | 0.955 | 2 / 29 |
+
+The test results are better than the validation results, but the intervals overlap: with about 50 failures per split, the difference is within sampling variance. It led to no change of model, threshold or policy.
+
 ```powershell
 python -m ml.compare_models     # LR / RF / XGBoost study (CV on D1 + validation)
 python -m ml.prepare_data       # processed train / validation
@@ -83,7 +97,7 @@ python -m ml.benchmark          # latency, memory, cold start (local, in-process
 python -m ml.promotion --help   # apply the frozen promotion_policy.yaml
 ```
 
-`failure_probability` is a risk score, not a calibrated probability (C1 over-estimates risk:
+`risk_score` is a model score, not a calibrated probability (C1 over-estimates risk:
 mean score 0.15 for a 3.4% failure rate).
 
 ## Promotion policy (frozen v1, before scenarios A and B)

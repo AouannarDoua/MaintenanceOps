@@ -1,0 +1,63 @@
+{
+  "started_at": "2026-12-17T19:38:31.528367+00:00",
+  "changes": {
+    "base": "4e508d6ca828c30eca14db0ce1e08652d468f8b3",
+    "head": "72a3d4964b7d3e965ad5f77e70238d7a850f3e44",
+    "retrain": true,
+    "triggers": [
+      "data"
+    ],
+    "changed": {
+      "data": [
+        "data/train/manifest.json",
+        "data/train/train.csv.dvc"
+      ],
+      "config": [],
+      "ml_code": [],
+      "policy": [],
+      "other": [
+        "tests/unit/test_data_artifacts.py"
+      ]
+    }
+  },
+  "candidate": {
+    "config": "C1",
+    "dataset_version": "D2",
+    "params": {
+      "n_estimators": 100,
+      "max_depth": 5,
+      "random_state": 42,
+      "class_weight": "balanced"
+    },
+    "artifact_sha256": "484eea0123a5ac4d67732789be9a439dbdbfa0ebda0d0c6efc4c8b3c4bfd3b19",
+    "git_commit": "a87adf2eae73a9b94ccbd3fc20764a9fe81bfb0d",
+    "dvc_hash": "239950c63cfd5f45bdf6fefe1ccb0ae5"
+  },
+  "gates": {
+    "tests_passed": true,
+    "coverage": 0.9461
+  },
+  "mlflow_run_id": "3264f902b7d746c7bd3721885bb47995",
+  "champion": {
+    "version": "1",
+    "artifact_sha256": "b08daf0ec92d35c00bfd9e3062db4ab26f7527c4b268d9402d87375f823486f0"
+  },
+  "decision": {
+    "promote": true,
+    "failed_checks": [],
+    "policy_version": 1
+  },
+  "status": "accepted",
+  "release": {
+    "model_version": "v2",
+    "registered_model": "maintenanceops-failure-classifier",
+    "registry_version": "2",
+    "mlflow_run_id": "3264f902b7d746c7bd3721885bb47995",
+    "bundle_local_path": "var/releases/v2",
+    "bundle_mlflow_uri": "runs:/3264f902b7d746c7bd3721885bb47995/bundle",
+    "bundle_manifest_sha256": "4774935078c5ae9dc0bbbf9e7b1e747850cf1776cd758b4e8136e3897da324e2",
+    "artifact_sha256": "484eea0123a5ac4d67732789be9a439dbdbfa0ebda0d0c6efc4c8b3c4bfd3b19",
+    "git_sha": "72a3d4964b7d3e965ad5f77e70238d7a850f3e44"
+  },
+  "finished_at": "2026-12-17T19:45:18.378182+00:00"
+}

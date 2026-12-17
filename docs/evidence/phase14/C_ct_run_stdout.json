@@ -1,0 +1,21 @@
+{
+  "started_at": "2026-12-17T20:05:08.852087+00:00",
+  "changes": {
+    "base": "358af609a3d4ca64fd1b5f458cd2c83d6663f807",
+    "head": "6508e2b466e2e62c1b6a2c6d6ef64a4cea2eba6d",
+    "retrain": false,
+    "triggers": [],
+    "changed": {
+      "data": [],
+      "config": [],
+      "ml_code": [],
+      "policy": [],
+      "other": [
+        "docs/SCENARIOS.md"
+      ]
+    }
+  },
+  "status": "skipped",
+  "reason": "no data, configuration or ML code change",
+  "finished_at": "2026-12-17T20:05:09.069582+00:00"
+}

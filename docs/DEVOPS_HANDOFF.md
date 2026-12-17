@@ -1,7 +1,7 @@
 # DevOps Handoff — contrat d'intégration ML & MLOps ↔ DevOps & Cloud
 
 > **Auteure** : Doua (application web, ML & MLOps) · **Destinataire** : Imane (DevOps & Cloud)
-> **Version** : 0.13 (phase 13, 2026-12-17), document **vivant** mis à jour à chaque phase.
+> **Version** : 0.14 (phase 14, 2026-12-17, fin de la partie Application Web / ML / MLOps), document **vivant** mis à jour à chaque phase.
 >
 > **Répartition révisée le 2026-12-17** : Doua réalise toute l'application web (frontend React + backend FastAPI), le ML et le MLOps. Imane réalise le DevOps & Cloud (CI/CD, Playwright, SonarQube Cloud, Docker, registre, Terraform/AWS, K3s, déploiement, smoke tests en pipeline, rollback, Prometheus/Grafana/Alertmanager). Ce document décrit **ce dont l'application a besoin** ; l'infrastructure reste entièrement à Imane.
 
@@ -13,7 +13,7 @@ Ce document permet à Imane de commencer sa partie **sans attendre** la fin de l
 | 🟡 **Provisoire** | Forme décidée ; valeurs ou détails confirmés plus tard (phase indiquée) |
 | ⏳ **À venir** | Pas encore produit |
 
-Toute modification d'un élément ✅ sera signalée explicitement dans le journal des changements (§15).
+Toute modification d'un élément ✅ sera signalée explicitement dans le journal des changements (§16).
 
 ---
 
@@ -260,6 +260,10 @@ livenessProbe:
 
 ## 6. Ressources CPU / mémoire 🟡 (mesures locales réelles ; à vérifier dans le cluster)
 
+### 6.0 Champion v3 (phase 14)
+
+Le champion est passé de C1 (`max_depth` 5, 141 Kio) à **C2** (`max_depth` 8, **346,5 Kio**). Benchmark enregistré par le CT pour v3 : pic mémoire 170,6 Mio (v1 : 168,8), latence d'inférence p95 35,5 ms et démarrage à froid médian 5,6 s (v1 : 7,4 ms et 1,8 s), mais mesurés sur une machine chargée (6 serveurs locaux et un navigateur). Re-mesure dans les **mêmes** conditions, une ligne, 300 appels : v1 p95 33,8 ms, v3 p95 32,0 ms ([inference_latency_v1_v3.txt](evidence/phase14/inference_latency_v1_v3.txt)). Le changement de modèle ne modifie donc ni la mémoire ni la latence de façon notable ; les requests/limits du §6.2 restent valables, mais le `startupProbe` (§5) doit tolérer au moins 6 s de démarrage. **À vérifier dans le cluster.**
+
 ### 6.1 Mesures réelles (phase 4)
 
 Source : `python -m ml.benchmark`, rapport `reports/benchmark/benchmark_local_windows.json` et 3 répétitions dans `reports/benchmark/runs/`.
@@ -386,11 +390,13 @@ npm run build
 
 Modèle enregistré : `maintenanceops-failure-classifier`. Alias utilisés : `candidate` (accepté, pas encore déployé) et `champion` (déployé et validé par les smoke tests).
 
-**Livré en phase 11 (local)** : `ml/tracking.py` et un serveur MLflow local (`sqlite:///var/mlflow/mlflow.db`, artefacts dans `var/mlflow/artifacts`, port 5000 ; commande dans [MLFLOW.md](MLFLOW.md)). La version 1 (C1/D1, artefact `b08daf0e…`, run `b6e5eb93fd2c40d592217c81eba7a86a`) est `champion`. Pour passer au serveur partagé : définir `MLFLOW_TRACKING_URI` (et, si besoin, `MLFLOW_TRACKING_USERNAME` / `MLFLOW_TRACKING_PASSWORD`), puis **ré-enregistrer le champion** par un cycle CT sur l'état courant (`python -m ml.ct run --force`), car l'historique local n'est pas migré automatiquement.
+**Livré en phase 11 (local)** : `ml/tracking.py` et un serveur MLflow local (`sqlite:///var/mlflow/mlflow.db`, artefacts dans `var/mlflow/artifacts`, port 5000 ; commande dans [MLFLOW.md](MLFLOW.md)). Historique local : v1 (C1/D1, phase 11), v2 (C1/D2, scénario A), puis **v3 = `champion`** (C2/D2, artefact `4fcf2d3d…c499`, run `8ec6f3d671e349c2b462168283df7f02`, scénario B) ; détail dans [SCENARIOS.md](SCENARIOS.md). Pour passer au serveur partagé : définir `MLFLOW_TRACKING_URI` (et, si besoin, `MLFLOW_TRACKING_USERNAME` / `MLFLOW_TRACKING_PASSWORD`), puis **ré-enregistrer le champion** par un cycle CT sur l'état courant (`python -m ml.ct run --force`), car l'historique local n'est pas migré automatiquement.
 
 ## 10. Contrat CT → CD ✅ côté CT (phase 12) ; CD à brancher par Imane
 
-Détails, exemple réel et garanties : [CONTINUOUS_TRAINING.md §5](CONTINUOUS_TRAINING.md).
+Détails, exemple réel et garanties : [CONTINUOUS_TRAINING.md §5](CONTINUOUS_TRAINING.md). Le contrat a été exercé de bout en bout en local en phase 14 (scénarios A et B : `release` → déploiement staging → smoke test 12/12 → `confirm`) ; les refus (A1, B1, D) n'ont produit ni version, ni bundle, ni déploiement.
+
+**Bundle à déployer aujourd'hui (champion v3)** : `var/releases/v3/` en local (à publier sur S3 par le premier cycle CT dans GitHub Actions) ; `model_version=v3`, `artifact_sha256=4fcf2d3d935b6cacb519baae26747ad68cce8942eda8648245f699257e2ec499`, `mlflow_run_id=8ec6f3d671e349c2b462168283df7f02`.
 
 - Workflow CT : [`.github/workflows/ct.yml`](../.github/workflows/ct.yml), désactivé tant que la variable de dépôt `CT_ENABLED` ≠ `true`. Variables à créer : `CT_ENABLED`, `AWS_REGION`, `AWS_CT_ROLE_ARN`, `MLFLOW_TRACKING_URI`, `RELEASES_S3_URI` ; secrets si auth MLflow : `MLFLOW_TRACKING_USERNAME`, `MLFLOW_TRACKING_PASSWORD`. L'action `aws-actions/configure-aws-credentials@v5` est à épingler sur un SHA.
 - **Sorties du job `train-and-decide`** (= entrées du CD) : `status`, `model_version` (`vN`), `mlflow_run_id`, `bundle_s3_uri`, `bundle_manifest_sha256`, `artifact_sha256` ; `git_sha` = `github.sha`.
@@ -448,11 +454,31 @@ Une livraison relie : la version du modèle (`vN`), le commit Git (40 caractère
 
 Le digest est enregistré comme tag de la version MLflow et comme annotation du Deployment K8s. Il ne figure pas dans `metadata.json`, car il n'est connu qu'après la construction de l'image.
 
-## 15. Journal des changements
+## 15. État final et intégrations en attente (DevOps)
+
+Ma partie (application web, ML, MLOps) est terminée et vérifiée en local (phases 0 à 14). Tout ce qui suit dépend de l'infrastructure d'Imane et reste **en attente d'intégration DevOps** ; rien n'a été déployé dans le cloud.
+
+| # | Élément | Ce qui est prêt (Doua) | À faire (Imane) | Réf. |
+|---|---|---|---|---|
+| 1 | CI | tests backend (ruff, pytest ≥ 90 %), frontend (lint, types, Vitest, build), smoke test | adapter la garde `data/`/`models/` aux pointeurs DVC ; ajouter `tests/unit/test_final_report.py` et les tests de phase 13 (aucune action spéciale : `pytest` les prend) | §7, §10 |
+| 2 | Image Docker | contenu requis (§2), `requirements.txt`, bundle vérifiable par SHA-256 | Dockerfile API + frontend, tag `model-v3-4fcf2d3`, digest enregistré | §2, §14 |
+| 3 | DVC remote S3 | pipeline `dvc.yaml`, pointeurs et `dvc.lock` committés, remote local testé | bucket S3 eu-west-3, rôle IAM, `dvc remote add` dans le dépôt (sans secret), `dvc push` initial | §8, [DVC.md](DVC.md) |
+| 4 | MLflow partagé | `ml/tracking.py`, registry, alias, CLI `fetch` | serveur MLflow (K3s), stockage des artefacts, `MLFLOW_TRACKING_URI` ; ré-enregistrer le champion par `python -m ml.ct run --force` | §9 |
+| 5 | CT dans GitHub Actions | `ct.yml` (désactivé), `ml/ct.py`, politique v1 gelée | variables/secrets, OIDC AWS, `CT_ENABLED=true`, épingler les actions par SHA | §10, [CONTINUOUS_TRAINING.md](CONTINUOUS_TRAINING.md) |
+| 6 | CD | contrat de sortie du CT, `ml.ct confirm`, smoke test avec version et SHA-256 | workflow `cd.yml`, déploiement K3s, rollback `kubectl rollout undo`, job `promote-champion` | §10, §12, §13 |
+| 7 | Kubernetes | sondes (`/health`, `/ready`), ressources mesurées, 1 worker par pod, variables | manifests, Secrets, volume ou base pour l'historique (`DATABASE_URL`), ingress `/api` | §2, §5, §6 |
+| 8 | Monitoring | `/metrics` complet, PromQL, 8 règles proposées, test de cohérence | Prometheus (scrape), `promtool check rules`, Alertmanager, tableau de bord Grafana | §11, [MONITORING.md](MONITORING.md) |
+| 9 | E2E Playwright | sélecteurs accessibles, pages testées en unitaire (71 tests) | tests E2E sur l'environnement déployé | §7 |
+| 10 | SonarQube Cloud | rapports `coverage.xml` (backend) et `lcov.info` (frontend) | projet SonarQube Cloud, quality gate | §7 |
+
+Points d'attention : la base d'historique locale (`var/maintenanceops.db`) est un SQLite de démonstration (un pod, pas de partage) ; les branches locales `feature/frontend`, `feature/mlops` et `scenario/d-rejected` ne sont **pas publiées** (validation de Doua avant tout push) ; `scenario/d-rejected` est une preuve de refus et ne doit **jamais** être fusionnée.
+
+## 16. Journal des changements
 
 | Date | Version | Changement |
 |---|---|---|
 | 2026-12-16 | 0.1 | Création : contrats d'API, exécution, variables, S3/IAM, MLflow, CT→CD, métriques (provisoires) |
+| 2026-12-17 | 0.14 | Phase 14 : scénarios A-D exécutés ; **champion v3** (C2/D2) ; mesures v3 (§6.0) ; bundle à déployer (§10) ; état final et liste des intégrations en attente (§15) |
 | 2026-12-17 | 0.13 | Phase 13 : métriques complétées (§11), règles d'alerte et PromQL proposées, Model Card avec identifiants du registry |
 | 2026-12-17 | 0.12 | Phase 12 : `ct.yml` (désactivé jusqu'à `CT_ENABLED`), contrat CT → CD réel (§10), rollback (§13), garde CI à adapter pour les pointeurs DVC |
 | 2026-12-17 | 0.11 | Phase 11 : MLflow local, Model Registry, alias `candidate` / `champion` ; v1 = champion (§9) ; le bundle servi porte `model_version=v1`, `mlflow_run_id` et `registry` |

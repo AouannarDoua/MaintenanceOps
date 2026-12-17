@@ -1,0 +1,3 @@
+run dc52a8397a1a476bb88af1655565665f FINISHED {'ct_triggers': 'config', 'ct_base': '6508e2b466e2e62c1b6a2c6d6ef64a4cea2eba6d', 'promotion_status': 'rejected', 'failed_checks': 'min_f1_macro,min_average_precision,non_regression_f1_macro,non_regression_recall_failure,non_regression_average_precision'}
+val_f1_macro 0.5662313432835822 val_average_precision 0.341435992109191
+registered versions for this run: []

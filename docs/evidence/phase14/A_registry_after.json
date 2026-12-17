@@ -1,0 +1,38 @@
+{
+  "tracking_uri": "http://127.0.0.1:5000",
+  "registered_model": "maintenanceops-failure-classifier",
+  "aliases": {
+    "champion": "2",
+    "candidate": null
+  },
+  "versions": [
+    {
+      "version": "1",
+      "run_id": "b6e5eb93fd2c40d592217c81eba7a86a",
+      "status": "READY",
+      "tags": {
+        "artifact_sha256": "b08daf0ec92d35c00bfd9e3062db4ab26f7527c4b268d9402d87375f823486f0",
+        "config": "C1",
+        "dataset_version": "D1",
+        "git_commit": "29b3eba94505323ab5b0ab577c45337a2c3504ae",
+        "dvc_train_data_md5": "e56f12fd07a3d5a03afd3fb87c0145bc",
+        "promotion_status": "accepted",
+        "deployment_smoke_test": "passed"
+      }
+    },
+    {
+      "version": "2",
+      "run_id": "3264f902b7d746c7bd3721885bb47995",
+      "status": "READY",
+      "tags": {
+        "artifact_sha256": "484eea0123a5ac4d67732789be9a439dbdbfa0ebda0d0c6efc4c8b3c4bfd3b19",
+        "config": "C1",
+        "dataset_version": "D2",
+        "git_commit": "a87adf2eae73a9b94ccbd3fc20764a9fe81bfb0d",
+        "dvc_train_data_md5": "239950c63cfd5f45bdf6fefe1ccb0ae5",
+        "promotion_status": "accepted",
+        "deployment_smoke_test": "passed"
+      }
+    }
+  ]
+}

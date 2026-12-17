@@ -55,7 +55,9 @@ Les seuils n'ont pas été modifiés pendant les phases 11 à 14. Un test unitai
 | Smoke test post-déploiement | `scripts/smoke_test.py --api-url http://127.0.0.1:8020 --expect-model-version vN --expect-sha256 <sha>` |
 | Promotion champion | `python -m ml.ct confirm --version N --smoke-report <rapport>` |
 
-Premier cycle réel (2026-12-17) : C1 / D1, **18/18 contrôles**, enregistré `v1`, smoke test 12/12 en staging, `champion = v1` (preuves : [evidence/phase11/](evidence/phase11/)).
+Premier cycle réel (2026-12-17) : C1 / D1, **17/17 contrôles** (sans champion, la non-régression est remplacée par `champion_exists` ; corrigé : une version antérieure de ce document indiquait 18), enregistré `v1`, smoke test 12/12 en staging, `champion = v1` (preuves : [evidence/phase11/](evidence/phase11/)). Dès qu'un champion existe, un cycle comporte **20 contrôles** (même jeu de validation que le champion + 3 critères de non-régression).
+
+Scénarios réels de la phase 14 ([SCENARIOS.md](SCENARIOS.md)) : 7 cycles, dont 3 acceptés (v2 en A, v3 en B ; plus v1 au démarrage), 1 `skipped` (C, documentation seule) et 3 refusés : A1 et B1 par la porte « tests » (deux tests figeaient D1 et C1, corrigés pour vérifier les invariants réels), D par 5 critères de métriques (configuration C3 volontairement dégradée). **Champion actuel : v3 (C2/D2).** Leçon : un test qui fige une version de données ou de configuration bloque légitimement le CT ; les tests doivent vérifier des invariants, pas des valeurs d'une version donnée.
 
 ## 5. Contrat CT → CD (pour Imane)
 

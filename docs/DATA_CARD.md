@@ -92,7 +92,7 @@ Ces bornes rejettent les valeurs **physiquement impossibles**. Ce ne sont **pas*
 - Fins de ligne LF forcées, pour que les hash soient identiques sous Windows et Linux.
 - Les hash complets sont dans `data/splits/split_manifest.json`.
 
-**Ensemble actif : D1** (`data/train/train.csv`, 4 900 lignes, SHA-256 identique à `train_pool_d1`). D2 (7 000 lignes) sera construit **uniquement** au scénario A, avec `python -m ml.build_training_set --version D2`.
+**Ensemble actif : D2 depuis le scénario A (phase 14)** (`data/train/train.csv`, 7 000 lignes, 237 pannes, SHA-256 `7d63e964…e005bb`, hash DVC `239950c6…0ae5`), construit par `python -m ml.build_training_set --version D2` = D1 + réserve. D1 (4 900 lignes, SHA-256 identique à `train_pool_d1`) a été l'ensemble actif des phases 2 à 13 et reste reproductible (`--version D1`, ou `git checkout` d'un commit antérieur puis `dvc checkout`). Validation et test sont restés gelés (SHA-256 vérifiés avant et après les scénarios).
 
 ## 6. Constats de l'EDA utiles à la modélisation (calculés sur D1 uniquement)
 

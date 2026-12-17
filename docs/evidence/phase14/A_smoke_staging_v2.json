@@ -1,0 +1,67 @@
+{
+  "ok": true,
+  "frontend_url": null,
+  "api_url": "http://127.0.0.1:8020",
+  "checks": [
+    {
+      "name": "GET /health",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "GET /ready (model loaded)",
+      "ok": true,
+      "detail": "v2"
+    },
+    {
+      "name": "GET /model-card matches /ready",
+      "ok": true,
+      "detail": "model_version=v2"
+    },
+    {
+      "name": "expected model version served",
+      "ok": true,
+      "detail": "served v2, expected v2"
+    },
+    {
+      "name": "expected artifact served",
+      "ok": true,
+      "detail": "served 484eea0123a5ac4d67732789be9a439dbdbfa0ebda0d0c6efc4c8b3c4bfd3b19, expected 484eea0123a5ac4d67732789be9a439dbdbfa0ebda0d0c6efc4c8b3c4bfd3b19"
+    },
+    {
+      "name": "GET /model/input-schema",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "invalid input rejected (422 envelope)",
+      "ok": true,
+      "detail": "HTTP 422, fields=['process_temperature', 'tool_wear']"
+    },
+    {
+      "name": "valid prediction",
+      "ok": true,
+      "detail": "HTTP 200, risk_score=0.054471672942350294, label=normal, client latency 71 ms"
+    },
+    {
+      "name": "prediction stored in history",
+      "ok": true,
+      "detail": "id=2"
+    },
+    {
+      "name": "CSV export",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "GET /model/performance (test set unused)",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "GET /metrics exposes model and prediction metrics",
+      "ok": true,
+      "detail": "HTTP 200"
+    }
+  ]
+}

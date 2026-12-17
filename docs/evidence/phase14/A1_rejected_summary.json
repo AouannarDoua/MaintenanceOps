@@ -1,0 +1,53 @@
+{
+  "started_at": "2026-12-17T19:28:51.579312+00:00",
+  "changes": {
+    "base": "4e508d6ca828c30eca14db0ce1e08652d468f8b3",
+    "head": "a87adf2eae73a9b94ccbd3fc20764a9fe81bfb0d",
+    "retrain": true,
+    "triggers": [
+      "data"
+    ],
+    "changed": {
+      "data": [
+        "data/train/manifest.json",
+        "data/train/train.csv.dvc"
+      ],
+      "config": [],
+      "ml_code": [],
+      "policy": [],
+      "other": []
+    }
+  },
+  "candidate": {
+    "config": "C1",
+    "dataset_version": "D2",
+    "params": {
+      "n_estimators": 100,
+      "max_depth": 5,
+      "random_state": 42,
+      "class_weight": "balanced"
+    },
+    "artifact_sha256": "484eea0123a5ac4d67732789be9a439dbdbfa0ebda0d0c6efc4c8b3c4bfd3b19",
+    "git_commit": "a87adf2eae73a9b94ccbd3fc20764a9fe81bfb0d",
+    "dvc_hash": "239950c63cfd5f45bdf6fefe1ccb0ae5"
+  },
+  "gates": {
+    "tests_passed": false,
+    "coverage": 0.94
+  },
+  "mlflow_run_id": "31bcf48e81ed44e9ac0d3cc959461dff",
+  "champion": {
+    "version": "1",
+    "artifact_sha256": "b08daf0ec92d35c00bfd9e3062db4ab26f7527c4b268d9402d87375f823486f0"
+  },
+  "decision": {
+    "promote": false,
+    "failed_checks": [
+      "tests_passed"
+    ],
+    "policy_version": 1
+  },
+  "status": "rejected",
+  "reason": "promotion policy not satisfied: champion unchanged",
+  "finished_at": "2026-12-17T19:36:51.165297+00:00"
+}

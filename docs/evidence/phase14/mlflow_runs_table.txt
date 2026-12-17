@@ -1,0 +1,9 @@
+registered model aliases: {'champion': '3'}
+start (UTC)          run name           run id                             status    decision  reg  val_f1  val_rec val_ap  failed checks
+2026-12-17 16:11:37 C1-D1-b08daf0e     cf9fa77142df493f802599fe7431f50d   FAILED    crashed   -    0.7705  0.8235  0.8087  
+2026-12-17 16:14:29 C1-D1-b08daf0e     b6e5eb93fd2c40d592217c81eba7a86a   FINISHED  accepted  1    0.7705  0.8235  0.8087  none
+2026-12-17 19:36:49 C1-D2-484eea01     31bcf48e81ed44e9ac0d3cc959461dff   FINISHED  rejected  -    0.7717  0.8039  0.8272  tests_passed
+2026-12-17 19:45:16 C1-D2-484eea01     3264f902b7d746c7bd3721885bb47995   FINISHED  accepted  2    0.7717  0.8039  0.8272  none
+2026-12-17 19:55:34 C2-D2-4fcf2d3d     9632cc99b27f445eac8629d635228649   FINISHED  rejected  -    0.8450  0.7843  0.8397  tests_passed
+2026-12-17 20:03:21 C2-D2-4fcf2d3d     8ec6f3d671e349c2b462168283df7f02   FINISHED  accepted  3    0.8450  0.7843  0.8397  none
+2026-12-17 20:13:12 C3-D2-dbf26477     dc52a8397a1a476bb88af1655565665f   FINISHED  rejected  -    0.5662  0.7059  0.3414  min_f1_macro,min_average_precision,non_regression_f1_macro,non_regression_recall_failure,non_regression_average_precision
