@@ -8,6 +8,7 @@ temporary directory, and the working directory is moved there so that run artifa
 from pathlib import Path
 
 import pytest
+import yaml
 
 from ml import tracking
 from ml.evaluate import evaluate
@@ -53,7 +54,9 @@ def test_run_content_is_flat_and_traceable(evaluated, repo_root: Path) -> None:
     meta = read_json(evaluated["models"] / "metadata.json")
     evaluation = read_json(evaluated["evaluation"])
     params = tracking.run_params(meta)
-    assert params["config"] == "C1" and params["model.max_depth"] == "5"
+    model = yaml.safe_load((repo_root / "params.yaml").read_text(encoding="utf-8"))["model"]
+    assert params["config"] == model["config_name"]
+    assert params["model.max_depth"] == str(model["max_depth"])
     assert all(isinstance(v, str) for v in params.values())
     metrics = tracking.run_metrics(evaluation, meta, None)
     assert metrics["val_f1_macro"] == pytest.approx(evaluation["metrics"]["f1_macro"])

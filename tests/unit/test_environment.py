@@ -73,14 +73,16 @@ def test_every_requirement_is_pinned(repo_root: Path) -> None:
             assert "==" in line, f"{name}: unpinned requirement '{line}'"
 
 
-def test_params_c1_configuration(repo_root: Path) -> None:
+def test_params_documented_configuration(repo_root: Path) -> None:
     params = yaml.safe_load((repo_root / "params.yaml").read_text(encoding="utf-8"))
     model = params["model"]
+    # C1 (initial) or C2 (scenario B): they differ ONLY by max_depth.
+    depth = {"C1": 5, "C2": 8}[model["config_name"]]
     assert model == {
-        "config_name": "C1",
+        "config_name": model["config_name"],
         "architecture": "RandomForestClassifier",
         "n_estimators": 100,
-        "max_depth": 5,
+        "max_depth": depth,
         "random_state": 42,
         "class_weight": "balanced",
     }
