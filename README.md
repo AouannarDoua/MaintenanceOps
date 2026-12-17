@@ -16,8 +16,8 @@ Final-year AI engineering project, ENIAD Berkane:
 
 | Member | Scope |
 |---|---|
-| Doua Aouannar | ML & MLOps: data, EDA, validation, training, FastAPI backend, tests, DVC, MLflow, Continuous Training, Model Card, Prometheus instrumentation |
-| Imane | DevOps & Cloud: frontend, E2E tests, Docker, CI/CD, SonarQube Cloud, Terraform, AWS, K3s, monitoring stack |
+| Doua Aouannar | Web application (React frontend + FastAPI backend), ML and MLOps: data, EDA, validation, training, evaluation, tests, DVC, MLflow, Continuous Training, Model Card, Prometheus instrumentation |
+| Imane | DevOps & Cloud: CI/CD, E2E tests, SonarQube Cloud, Docker, Terraform, AWS, K3s, deployment, monitoring stack |
 
 ## Status
 
@@ -29,7 +29,8 @@ Final-year AI engineering project, ENIAD Berkane:
 | 3 | Preprocessing pipeline, model comparison, C1 trained on D1 | Done ([docs/MODEL_SELECTION.md](docs/MODEL_SELECTION.md)) |
 | 4 | Evaluation (baselines, errors, thresholds, calibration), benchmark, frozen promotion policy | Done ([docs/MODEL_SELECTION.md](docs/MODEL_SELECTION.md) §6-11) |
 | 5 | FastAPI backend: prediction, history, statistics, Model Card, performance, health, metrics | Done |
-| 6-9 | React + TypeScript + Tailwind web application (6 pages), frontend and end-to-end local tests | Planned |
+| 6 | Frontend foundation (React, TypeScript, Vite, Tailwind): layout, routing, API client, Dashboard, System Health | Done |
+| 7-9 | Prediction and History pages, Performance and Model Information pages, full local integration tests | Planned |
 | 10-14 | DVC, MLflow registry, Continuous Training, Prometheus, demonstration scenarios | Planned |
 
 ## Data
@@ -118,6 +119,27 @@ python -m uvicorn app.main:app --port 8000 --no-access-log
 
 Then open http://localhost:8000/docs. The prediction history is stored in `var/maintenanceops.db` (SQLite, git-ignored).
 `risk_score` is a model score, **not a calibrated probability**. Configuration: [.env.example](.env.example); API contract: [docs/DEVOPS_HANDOFF.md](docs/DEVOPS_HANDOFF.md) §2-4.
+
+## Run the web application locally
+
+Requires Node.js >= 22.22 (tested with Node 24.15, npm 11.12). With the API running on port 8000:
+
+```powershell
+cd frontend
+npm ci
+npm run dev        # http://localhost:5173 (the dev server proxies /api/* to the API)
+```
+
+The frontend never contains an API host: it calls the relative path `/api` (`VITE_API_BASE_PATH`).
+In development, Vite strips the `/api` prefix and forwards to `API_PROXY_TARGET` (default `http://127.0.0.1:8000`).
+See [frontend/.env.example](frontend/.env.example).
+
+| Command (in `frontend/`) | Purpose |
+|---|---|
+| `npm run lint` / `npm run format:check` | ESLint / Prettier |
+| `npm run typecheck` | TypeScript (strict) |
+| `npm test` / `npm run test:coverage` | Vitest + Testing Library (API mocked with MSW in tests only) |
+| `npm run build` | Production build in `frontend/dist/` (static files) |
 
 ## Dependencies
 

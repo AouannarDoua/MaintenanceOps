@@ -1,7 +1,7 @@
 # DevOps Handoff — contrat d'intégration ML & MLOps ↔ DevOps & Cloud
 
 > **Auteure** : Doua (application web, ML & MLOps) · **Destinataire** : Imane (DevOps & Cloud)
-> **Version** : 0.5 (phase 5, 2026-12-17), document **vivant** mis à jour à chaque phase.
+> **Version** : 0.6 (phase 6, 2026-12-17), document **vivant** mis à jour à chaque phase.
 >
 > **Répartition révisée le 2026-12-17** : Doua réalise toute l'application web (frontend React + backend FastAPI), le ML et le MLOps. Imane réalise le DevOps & Cloud (CI/CD, Playwright, SonarQube Cloud, Docker, registre, Terraform/AWS, K3s, déploiement, smoke tests en pipeline, rollback, Prometheus/Grafana/Alertmanager). Ce document décrit **ce dont l'application a besoin** ; l'infrastructure reste entièrement à Imane.
 
@@ -34,6 +34,22 @@ navigateur ──> https://<hôte>/            fichiers statiques du frontend (b
 - Frontend et API partagent donc la **même origine** : CORS est inutile en production (`CORS_ALLOWED_ORIGINS` vide).
 - Le reverse proxy (nginx du conteneur frontend **ou** ingress K3s, au choix d'Imane) doit **retirer le préfixe** `/api` avant de transmettre à l'API. En local, c'est le proxy de développement de Vite qui le fait.
 - `/health`, `/ready` et `/metrics` restent accessibles **à la racine du service API**, pour les sondes et Prometheus, sans passer par le frontend.
+
+#### Build du frontend ✅ (phase 6)
+
+| Élément | Valeur |
+|---|---|
+| Dossier | `frontend/` |
+| Node.js | >= 22.22 (testé : Node 24.15, npm 11.12) ; installation **reproductible** : `npm ci` (lockfile versionné) |
+| Build | `npm run build` → fichiers **statiques** dans `frontend/dist/` (`index.html` + `assets/` hachés) |
+| Variable de build | `VITE_API_BASE_PATH` (défaut `/api`) : lue **au build**, pas à l'exécution |
+| Serveur | n'importe quel serveur statique (nginx recommandé) ; **aucun processus Node en production** |
+| Routage SPA | toute URL inconnue doit renvoyer `index.html` (ex. nginx : `try_files $uri /index.html;`) ; routes : `/`, `/predict`, `/history`, `/performance`, `/model`, `/system` |
+| Cache | `assets/*` : immuables (nom haché), cache long ; `index.html` : `no-cache` |
+| Proxy | `location /api/ { proxy_pass http://<service-api>:8000/; }` (le `/` final retire le préfixe) |
+| Contrôles CI suggérés | `npm ci`, `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run test:coverage`, `npm run build` |
+
+`API_PROXY_TARGET` n'est utilisé **que** par le serveur de développement Vite ; il ne sert pas en production.
 
 ## 2. Exécution de l'API ✅ (phase 5)
 
@@ -424,6 +440,7 @@ Le digest est enregistré comme tag de la version MLflow et comme annotation du 
 | Date | Version | Changement |
 |---|---|---|
 | 2026-12-16 | 0.1 | Création : contrats d'API, exécution, variables, S3/IAM, MLflow, CT→CD, métriques (provisoires) |
+| 2026-12-17 | 0.6 | Phase 6 : build du frontend (§1) : dossier, Node, `npm ci`, sortie statique `dist/`, `VITE_API_BASE_PATH` au build, fallback SPA, proxy `/api` |
 | 2026-12-17 | 0.5 | Phase 5 (backend) et **nouvelle répartition** (le frontend passe à Doua). **Changements du contrat** : `failure_probability` renommé `risk_score` (+ `decision_threshold`, `calibrated`, `score_band`, `out_of_range`, `id`, `stored`) ; enveloppe d'erreur finale avec `request_id` ; 7 nouvelles routes (§3) ; `MODEL_DIR` pointe vers le **bundle** (défaut `bundle`) ; `CORS_ALLOWED_ORIGINS` vide par défaut (même origine via `/api`) ; nouvelles variables `DATABASE_URL`, `APP_ROOT_PATH`, `APP_GIT_SHA` ; **API avec état** (historique, §2) ; noms réels des métriques (§11, label `status` au lieu de `status_code`) ; dépendance `sqlalchemy` |
 | 2026-12-17 | 0.4 | Phase 4 : ressources mesurées (§6.1), requests/limits proposées (§6.2), 1 worker Uvicorn par pod (§6.3), estimation de la pile complète (§6.4), sondes dérivées du démarrage mesuré (§5), dépendances d'inférence (§2), variables `*_NUM_THREADS` |
 | 2026-12-17 | 0.3 | Phase 3 : contenu obligatoire de l'image Docker (§2, `ml/` requis pour charger le modèle), taille de l'artefact C1 |

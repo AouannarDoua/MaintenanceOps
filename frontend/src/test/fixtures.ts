@@ -1,0 +1,162 @@
+/**
+ * TEST FIXTURES ONLY - shapes of real API responses used by MSW in unit tests.
+ * They are never bundled into the application (src/test is excluded from the build entry).
+ */
+
+import type { ModelCard, PredictionPage, PredictionStats, SystemInfo } from "@/api/types";
+
+export const statsFixture: PredictionStats = {
+  total: 4,
+  failure_risk: 1,
+  failure_risk_share: 0.25,
+  mean_risk_score: 0.3125,
+  out_of_range: 1,
+  first_at: "2026-12-17T10:00:00Z",
+  last_at: "2026-12-17T10:03:00Z",
+  by_product_type: { L: { total: 2, failure_risk: 1 }, M: { total: 2, failure_risk: 0 } },
+  by_model_version: [{ model_version: "C1-test", total: 4 }],
+  days: 3,
+  daily: [
+    { date: "2026-12-15", total: 0, failure_risk: 0 },
+    { date: "2026-12-16", total: 0, failure_risk: 0 },
+    { date: "2026-12-17", total: 4, failure_risk: 1 },
+  ],
+  latency: { window: 4, p50_ms: 6.5, p95_ms: 12.25 },
+};
+
+export const emptyStatsFixture: PredictionStats = {
+  ...statsFixture,
+  total: 0,
+  failure_risk: 0,
+  failure_risk_share: null,
+  mean_risk_score: null,
+  out_of_range: 0,
+  first_at: null,
+  last_at: null,
+  by_product_type: {},
+  by_model_version: [],
+  daily: statsFixture.daily.map((d) => ({ ...d, total: 0, failure_risk: 0 })),
+  latency: null,
+};
+
+export const recentFixture: PredictionPage = {
+  items: [
+    {
+      id: 2,
+      created_at: "2026-12-17T10:03:00Z",
+      product_type: "L",
+      air_temperature: 302,
+      process_temperature: 311,
+      rotational_speed: 1400,
+      torque: 60,
+      tool_wear: 220,
+      risk_score: 0.81,
+      prediction: 1,
+      label: "failure_risk",
+      decision_threshold: 0.5,
+      model_version: "C1-test",
+      artifact_sha256: "a".repeat(64),
+      latency_ms: 7.1,
+      out_of_range: false,
+    },
+    {
+      id: 1,
+      created_at: "2026-12-17T10:00:00Z",
+      product_type: "M",
+      air_temperature: 300,
+      process_temperature: 310,
+      rotational_speed: 1500,
+      torque: 40,
+      tool_wear: 100,
+      risk_score: 0.05,
+      prediction: 0,
+      label: "normal",
+      decision_threshold: 0.5,
+      model_version: "C1-test",
+      artifact_sha256: "a".repeat(64),
+      latency_ms: 6.2,
+      out_of_range: false,
+    },
+  ],
+  total: 2,
+  limit: 5,
+  offset: 0,
+};
+
+export const modelCardFixture: ModelCard = {
+  model_version: "C1-test",
+  model_version_source: "artifact_sha256",
+  loaded_at: "2026-12-17T09:00:00Z",
+  architecture: "RandomForestClassifier",
+  config: "C1",
+  params: { n_estimators: 100, max_depth: 5 },
+  feature_engineering: { enabled: true, derived_features: ["temp_diff", "power_w", "strain"] },
+  input_features: ["product_type", "air_temperature"],
+  decision_threshold: 0.5,
+  score_is_calibrated: false,
+  training: {
+    dataset_version: "D1",
+    train_rows: 100,
+    train_failures: 10,
+    train_data_sha256: "b".repeat(64),
+    training_date: "2026-12-17T08:00:00Z",
+    training_duration_seconds: 0.3,
+  },
+  traceability: {
+    artifact_sha256: "a".repeat(64),
+    artifact_size_bytes: 1000,
+    git_commit: "c".repeat(40),
+    git_dirty: false,
+    dvc_hash: null,
+    mlflow_run_id: null,
+    validation_set_sha256: "d".repeat(64),
+  },
+  validation_metrics: {
+    dataset: "validation",
+    threshold: 0.5,
+    n_samples: 200,
+    n_failures: 20,
+    f1_macro: 0.611,
+    recall_failure: 0.722,
+    precision_failure: 0.4,
+    average_precision: 0.633,
+    roc_auc: 0.9,
+    brier_score: 0.05,
+  },
+  limitations: ["Synthetic data."],
+  intended_use: ["Tests."],
+  out_of_scope: ["Production."],
+};
+
+export const systemInfoFixture: SystemInfo = {
+  checked_at: "2026-12-17T10:05:00Z",
+  app: {
+    name: "maintenanceops-api",
+    version: "0.1.0",
+    environment: "test",
+    git_sha: null,
+    started_at: "2026-12-17T09:00:00Z",
+    uptime_seconds: 3900,
+  },
+  model: {
+    ready: true,
+    load_error: null,
+    load_duration_seconds: 0.25,
+    loaded_at: "2026-12-17T09:00:00Z",
+    model_version: "C1-test",
+    artifact_sha256: "a".repeat(64),
+    bundle_dir: "bundle",
+  },
+  database: { backend: "sqlite", reachable: true, init_error: null, predictions_stored: 4 },
+  runtime: {
+    python: "3.12.10",
+    implementation: "cpython",
+    os: "Linux",
+    machine: "x86_64",
+    cpu_count: 2,
+    pid: 1,
+    process_rss_mb: 170.5,
+    thread_env: { OMP_NUM_THREADS: "1" },
+    libraries: { fastapi: "0.168.1", "scikit-learn": "1.10.0" },
+  },
+};
