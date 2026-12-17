@@ -159,3 +159,76 @@ export interface SystemInfo {
     libraries: Record<string, string | null>;
   };
 }
+
+export interface PredictionInput {
+  product_type: ProductType;
+  air_temperature: number;
+  process_temperature: number;
+  rotational_speed: number;
+  torque: number;
+  tool_wear: number;
+}
+
+export type NumericField = Exclude<keyof PredictionInput, "product_type">;
+
+export interface OutOfRange {
+  field: NumericField;
+  value: number;
+  observed_min: number;
+  observed_max: number;
+}
+
+export interface ScoreBand {
+  low: number;
+  high: number;
+  n: number;
+  failures: number;
+  observed_failure_rate: number | null;
+}
+
+export interface PredictionResult {
+  id: number | null;
+  created_at: string;
+  prediction: 0 | 1;
+  label: Label;
+  risk_score: number;
+  decision_threshold: number;
+  calibrated: false;
+  model_version: string;
+  artifact_sha256: string;
+  out_of_range: OutOfRange[];
+  score_band: ScoreBand | null;
+  stored: boolean;
+}
+
+export interface NumericFieldSchema {
+  name: NumericField;
+  label: string;
+  unit: string;
+  step: number;
+  min: number;
+  max: number;
+  observed: { min: number; p01: number; median: number; p99: number; max: number };
+}
+
+export interface InputSchema {
+  product_type: {
+    name: "product_type";
+    label: string;
+    options: { value: ProductType; label: string; training_share: number | null }[];
+  };
+  numeric: NumericFieldSchema[];
+  constraints: { rule: string; fields: string[]; message: string }[];
+  reference_input: PredictionInput;
+  profile_source: { description: string | null; rows: number | null };
+}
+
+export interface HistoryFilters {
+  label?: Label;
+  product_type?: ProductType;
+  min_score?: number;
+  max_score?: number;
+  date_from?: string;
+  date_to?: string;
+  model_version?: string;
+}

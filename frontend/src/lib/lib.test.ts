@@ -138,3 +138,67 @@ describe("query client", () => {
     expect(retry(0, new Error("x"))).toBe(true);
   });
 });
+
+describe("prediction form", async () => {
+  const { inputSchemaFixture: schema } = await import("@/test/fixtures");
+  const pf = await import("./predictionForm");
+  it("parses numbers strictly", () => {
+    expect(pf.parseNumber("300,5")).toBe(300.5);
+    expect(pf.parseNumber(" 12 ")).toBe(12);
+    for (const bad of ["", "1e3", "12abc", "Infinity", "NaN", "--1"]) {
+      expect(pf.parseNumber(bad)).toBeNull();
+    }
+  });
+  it("converts valid values and flags extrapolation", () => {
+    const values = pf.toFormValues(schema.reference_input);
+    expect(pf.validateForm(values, schema)).toEqual({ errors: {}, input: schema.reference_input });
+    expect(pf.outsideTrainingRange({ ...values, torque: "90" }, schema)).toEqual({
+      torque: { min: 9, max: 77 },
+    });
+    expect(pf.outsideTrainingRange({ ...values, torque: "x" }, schema)).toEqual({});
+  });
+  it("maps server details to fields and ignores unknown ones", () => {
+    const error = new ApiError({
+      kind: "http",
+      status: 422,
+      message: "m",
+      details: [
+        { field: "body.torque", issue: "too big" },
+        { field: "unknown", issue: "?" },
+      ],
+    });
+    expect(pf.serverFieldErrors(error)).toEqual({ torque: "too big" });
+  });
+});
+
+describe("history filters", async () => {
+  const hf = await import("./historyFilters");
+  it("reads only valid values from the URL", () => {
+    const view = hf.readHistoryView(
+      new URLSearchParams(
+        "label=bogus&product_type=H&min_score=2&max_score=0.4&date_from=17/12/2026&date_to=2026-12-17&model_version=%20C1%20&page=-3&size=33",
+      ),
+    );
+    expect(view).toEqual({
+      filters: { product_type: "H", max_score: 0.4, date_to: "2026-12-17", model_version: "C1" },
+      page: 1,
+      pageSize: 20,
+    });
+  });
+  it("round-trips a view through the URL", () => {
+    const view = {
+      filters: { label: "normal" as const, min_score: 0 },
+      page: 3,
+      pageSize: 50,
+    };
+    expect(hf.readHistoryView(hf.writeHistoryView(view))).toEqual(view);
+    expect(hf.writeHistoryView({ filters: {}, page: 1, pageSize: 20 }).toString()).toBe("");
+  });
+  it("converts UTC days into an inclusive API range", () => {
+    expect(hf.toApiQuery({ date_from: "2026-12-01", date_to: "2026-12-02" })).toEqual({
+      date_from: "2026-12-01T00:00:00Z",
+      date_to: "2026-12-02T23:59:59.999999Z",
+    });
+    expect(hf.activeFilterCount({ label: "normal", model_version: "" })).toBe(1);
+  });
+});

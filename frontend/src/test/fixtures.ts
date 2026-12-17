@@ -3,7 +3,14 @@
  * They are never bundled into the application (src/test is excluded from the build entry).
  */
 
-import type { ModelCard, PredictionPage, PredictionStats, SystemInfo } from "@/api/types";
+import type {
+  InputSchema,
+  ModelCard,
+  PredictionPage,
+  PredictionResult,
+  PredictionStats,
+  SystemInfo,
+} from "@/api/types";
 
 export const statsFixture: PredictionStats = {
   total: 4,
@@ -159,4 +166,94 @@ export const systemInfoFixture: SystemInfo = {
     thread_env: { OMP_NUM_THREADS: "1" },
     libraries: { fastapi: "0.168.1", "scikit-learn": "1.10.0" },
   },
+};
+
+export const inputSchemaFixture: InputSchema = {
+  product_type: {
+    name: "product_type",
+    label: "Product quality variant",
+    options: [
+      { value: "L", label: "Low", training_share: 0.6 },
+      { value: "M", label: "Medium", training_share: 0.3 },
+      { value: "H", label: "High", training_share: 0.1 },
+    ],
+  },
+  numeric: [
+    {
+      name: "air_temperature",
+      label: "Air temperature",
+      unit: "K",
+      step: 0.1,
+      min: 250,
+      max: 350,
+      observed: { min: 295, p01: 296, median: 300, p99: 304, max: 305 },
+    },
+    {
+      name: "process_temperature",
+      label: "Process temperature",
+      unit: "K",
+      step: 0.1,
+      min: 250,
+      max: 400,
+      observed: { min: 305, p01: 306, median: 310, p99: 313, max: 314 },
+    },
+    {
+      name: "rotational_speed",
+      label: "Rotational speed",
+      unit: "rpm",
+      step: 1,
+      min: 1,
+      max: 5000,
+      observed: { min: 1168, p01: 1276, median: 1500, p99: 2182, max: 2721 },
+    },
+    {
+      name: "torque",
+      label: "Torque",
+      unit: "Nm",
+      step: 0.1,
+      min: 0,
+      max: 150,
+      observed: { min: 9, p01: 16, median: 40, p99: 63, max: 77 },
+    },
+    {
+      name: "tool_wear",
+      label: "Tool wear",
+      unit: "min",
+      step: 1,
+      min: 0,
+      max: 500,
+      observed: { min: 0, p01: 0, median: 108, p99: 222, max: 253 },
+    },
+  ],
+  constraints: [
+    {
+      rule: "process_temperature >= air_temperature",
+      fields: ["process_temperature", "air_temperature"],
+      message: "Process temperature must be greater than or equal to air temperature.",
+    },
+  ],
+  reference_input: {
+    product_type: "L",
+    air_temperature: 300,
+    process_temperature: 310,
+    rotational_speed: 1500,
+    torque: 40,
+    tool_wear: 108,
+  },
+  profile_source: { description: "D1 training set", rows: 100 },
+};
+
+export const predictionResultFixture: PredictionResult = {
+  id: 7,
+  created_at: "2026-12-17T10:10:00Z",
+  prediction: 1,
+  label: "failure_risk",
+  risk_score: 0.91,
+  decision_threshold: 0.5,
+  calibrated: false,
+  model_version: "C1-test",
+  artifact_sha256: "a".repeat(64),
+  out_of_range: [{ field: "torque", value: 90, observed_min: 9, observed_max: 77 }],
+  score_band: { low: 0.4, high: 1, n: 150, failures: 44, observed_failure_rate: 0.2933 },
+  stored: true,
 };

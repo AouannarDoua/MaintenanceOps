@@ -187,7 +187,7 @@ describe("Layout and navigation", () => {
       "Model Information",
       "System Health",
     ]);
-    expect(within(nav).getAllByText("Soon")).toHaveLength(4);
+    expect(within(nav).getAllByText("Soon")).toHaveLength(2);
     expect(await screen.findByText("Operational")).toBeInTheDocument();
   });
 

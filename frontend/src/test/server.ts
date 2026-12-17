@@ -3,7 +3,14 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
-import { modelCardFixture, recentFixture, statsFixture, systemInfoFixture } from "./fixtures";
+import {
+  inputSchemaFixture,
+  modelCardFixture,
+  predictionResultFixture,
+  recentFixture,
+  statsFixture,
+  systemInfoFixture,
+} from "./fixtures";
 
 export const api = (path: string) => `*/api${path}`;
 
@@ -14,6 +21,8 @@ export const handlers = [
   http.get(api("/model-card"), () => HttpResponse.json(modelCardFixture)),
   http.get(api("/predictions/stats"), () => HttpResponse.json(statsFixture)),
   http.get(api("/predictions"), () => HttpResponse.json(recentFixture)),
+  http.get(api("/model/input-schema"), () => HttpResponse.json(inputSchemaFixture)),
+  http.post(api("/predict"), () => HttpResponse.json(predictionResultFixture)),
 ];
 
 export const server = setupServer(...handlers);

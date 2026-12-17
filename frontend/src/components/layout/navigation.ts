@@ -18,8 +18,8 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/predict", label: "Prediction", icon: Zap, plannedPhase: 7 },
-  { to: "/history", label: "Prediction History", icon: History, plannedPhase: 7 },
+  { to: "/predict", label: "Prediction", icon: Zap },
+  { to: "/history", label: "Prediction History", icon: History },
   { to: "/performance", label: "Model Performance", icon: BarChart3, plannedPhase: 8 },
   { to: "/model", label: "Model Information", icon: FileText, plannedPhase: 8 },
   { to: "/system", label: "System Health", icon: Activity },

@@ -30,7 +30,8 @@ Final-year AI engineering project, ENIAD Berkane:
 | 4 | Evaluation (baselines, errors, thresholds, calibration), benchmark, frozen promotion policy | Done ([docs/MODEL_SELECTION.md](docs/MODEL_SELECTION.md) §6-11) |
 | 5 | FastAPI backend: prediction, history, statistics, Model Card, performance, health, metrics | Done |
 | 6 | Frontend foundation (React, TypeScript, Vite, Tailwind): layout, routing, API client, Dashboard, System Health | Done |
-| 7-9 | Prediction and History pages, Performance and Model Information pages, full local integration tests | Planned |
+| 7 | Prediction page (schema-driven form, real model score, threshold, warnings) and Prediction History (URL filters, pagination, CSV export) | Done |
+| 8-9 | Performance and Model Information pages, full local integration tests | Planned |
 | 10-14 | DVC, MLflow registry, Continuous Training, Prometheus, demonstration scenarios | Planned |
 
 ## Data

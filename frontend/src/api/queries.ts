@@ -1,12 +1,22 @@
 /** TanStack Query hooks: one per API resource, with shared keys and refresh policies. */
 
-import { QueryClient, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import { config } from "@/config";
 
 import { ApiError, apiRequest } from "./client";
 import type {
   HealthResponse,
+  HistoryFilters,
+  InputSchema,
+  PredictionInput,
+  PredictionResult,
   ModelCard,
   PredictionPage,
   PredictionStats,
@@ -21,6 +31,10 @@ export const queryKeys = {
   modelCard: ["model-card"] as const,
   stats: (days: number) => ["predictions", "stats", days] as const,
   recent: (limit: number) => ["predictions", "recent", limit] as const,
+  page: (filters: HistoryFilters, limit: number, offset: number) =>
+    ["predictions", "page", filters, limit, offset] as const,
+  inputSchema: ["model", "input-schema"] as const,
+  predictionsRoot: ["predictions"] as const,
 };
 
 export function createQueryClient(): QueryClient {
@@ -83,5 +97,35 @@ export function useRecentPredictions(limit = 5) {
     queryFn: ({ signal }) =>
       apiRequest<PredictionPage>("/predictions", { signal, query: { limit } }),
     refetchInterval: 30_000,
+  });
+}
+
+export function useInputSchema() {
+  return useQuery({
+    queryKey: queryKeys.inputSchema,
+    queryFn: ({ signal }) => apiRequest<InputSchema>("/model/input-schema", { signal }),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function usePredictionsPage(filters: HistoryFilters, limit: number, offset: number) {
+  return useQuery({
+    queryKey: queryKeys.page(filters, limit, offset),
+    queryFn: ({ signal }) =>
+      apiRequest<PredictionPage>("/predictions", {
+        signal,
+        query: { ...filters, limit, offset },
+      }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** POST /predict; on success every history / statistics query is refreshed. */
+export function usePredict() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: PredictionInput) =>
+      apiRequest<PredictionResult>("/predict", { method: "POST", body: input }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.predictionsRoot }),
   });
 }

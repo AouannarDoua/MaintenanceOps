@@ -1,7 +1,7 @@
 import type { RouteObject } from "react-router";
 
 import { AppLayout } from "@/components/layout/AppLayout";
-import { DashboardPage, SystemHealthPage } from "@/pages/lazy";
+import { DashboardPage, HistoryPage, PredictionPage, SystemHealthPage } from "@/pages/lazy";
 import { NotFoundPage, RouteErrorPage } from "@/pages/NotFoundPage";
 import { PlannedPage } from "@/pages/PlannedPage";
 
@@ -12,26 +12,8 @@ export const routes: RouteObject[] = [
     errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <DashboardPage /> },
-      {
-        path: "predict",
-        element: (
-          <PlannedPage
-            title="Prediction"
-            phase={7}
-            summary="Enter the six machine readings and get a real prediction from the served model."
-          />
-        ),
-      },
-      {
-        path: "history",
-        element: (
-          <PlannedPage
-            title="Prediction History"
-            phase={7}
-            summary="Browse, filter and export every stored prediction."
-          />
-        ),
-      },
+      { path: "predict", element: <PredictionPage /> },
+      { path: "history", element: <HistoryPage /> },
       {
         path: "performance",
         element: (
