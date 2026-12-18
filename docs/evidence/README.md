@@ -8,7 +8,7 @@ Fichiers produits par les exécutions réelles du 2026-12-17 (sorties de command
 | [phase10/](phase10/) | 10, DVC | `dvc status`, push/pull, reproduction dans un clone neuf (artefact identique à l'octet) |
 | [phase11/](phase11/) | 11, MLflow | premier cycle CT (v1), décision 17/17, smoke tests staging et application, registry |
 | [phase13/](phase13/) | 13, monitoring | `/metrics` réel après une requête invalide, Model Card servie comparée à l'artefact (7/7) |
-| [phase14/](phase14/) | 14, scénarios et évaluation finale | voir ci-dessous |
+| [phase14/](phase14/) | 14, scénarios et évaluation finale | voir ci-dessous ; synthèse : [RAPPORT_FINAL.md](../RAPPORT_FINAL.md) |
 | [screenshots/](screenshots/) | 6 à 14 | captures de l'application et de MLflow |
 
 ## Phase 14

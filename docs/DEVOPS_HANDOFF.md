@@ -1,7 +1,7 @@
 # DevOps Handoff — contrat d'intégration ML & MLOps ↔ DevOps & Cloud
 
 > **Auteure** : Doua (application web, ML & MLOps) · **Destinataire** : Imane (DevOps & Cloud)
-> **Version** : 0.14 (phase 14, 2026-12-17, fin de la partie Application Web / ML / MLOps), document **vivant** mis à jour à chaque phase.
+> **Version** : 0.15 (préparation de la publication, 2026-12-17), document **vivant** mis à jour à chaque phase.
 >
 > **Répartition révisée le 2026-12-17** : Doua réalise toute l'application web (frontend React + backend FastAPI), le ML et le MLOps. Imane réalise le DevOps & Cloud (CI/CD, Playwright, SonarQube Cloud, Docker, registre, Terraform/AWS, K3s, déploiement, smoke tests en pipeline, rollback, Prometheus/Grafana/Alertmanager). Ce document décrit **ce dont l'application a besoin** ; l'infrastructure reste entièrement à Imane.
 
@@ -13,7 +13,7 @@ Ce document permet à Imane de commencer sa partie **sans attendre** la fin de l
 | 🟡 **Provisoire** | Forme décidée ; valeurs ou détails confirmés plus tard (phase indiquée) |
 | ⏳ **À venir** | Pas encore produit |
 
-Toute modification d'un élément ✅ sera signalée explicitement dans le journal des changements (§16).
+Toute modification d'un élément ✅ sera signalée explicitement dans le journal des changements (§17).
 
 ---
 
@@ -390,7 +390,7 @@ npm run build
 
 Modèle enregistré : `maintenanceops-failure-classifier`. Alias utilisés : `candidate` (accepté, pas encore déployé) et `champion` (déployé et validé par les smoke tests).
 
-**Livré en phase 11 (local)** : `ml/tracking.py` et un serveur MLflow local (`sqlite:///var/mlflow/mlflow.db`, artefacts dans `var/mlflow/artifacts`, port 5000 ; commande dans [MLFLOW.md](MLFLOW.md)). Historique local : v1 (C1/D1, phase 11), v2 (C1/D2, scénario A), puis **v3 = `champion`** (C2/D2, artefact `4fcf2d3d…c499`, run `8ec6f3d671e349c2b462168283df7f02`, scénario B) ; détail dans [SCENARIOS.md](SCENARIOS.md). Pour passer au serveur partagé : définir `MLFLOW_TRACKING_URI` (et, si besoin, `MLFLOW_TRACKING_USERNAME` / `MLFLOW_TRACKING_PASSWORD`), puis **ré-enregistrer le champion** par un cycle CT sur l'état courant (`python -m ml.ct run --force`), car l'historique local n'est pas migré automatiquement.
+**Livré en phase 11 (local)** : `ml/tracking.py` et un serveur MLflow local (`sqlite:///var/mlflow/mlflow.db`, artefacts dans `var/mlflow/artifacts`, port 5000 ; commande dans [MLFLOW.md](MLFLOW.md)). Historique local : v1 (C1/D1, phase 11), v2 (C1/D2, scénario A), puis **v3 = `champion`** (C2/D2, artefact `4fcf2d3d…c499`, run `8ec6f3d671e349c2b462168283df7f02`, scénario B) ; détail dans [SCENARIOS.md](SCENARIOS.md). Pour passer au serveur partagé : définir `MLFLOW_TRACKING_URI` (et, si besoin, `MLFLOW_TRACKING_USERNAME` / `MLFLOW_TRACKING_PASSWORD`), puis **migrer l'historique local** (copie de `mlflow.db` et des artefacts, procédure vérifiée en §16.5) ou, à défaut, ré-enregistrer le champion par `python -m ml.ct run --force` (numérotation repartant à 1).
 
 ## 10. Contrat CT → CD ✅ côté CT (phase 12) ; CD à brancher par Imane
 
@@ -404,7 +404,13 @@ Détails, exemple réel et garanties : [CONTINUOUS_TRAINING.md §5](CONTINUOUS_T
 - L'appel au CD (`uses: ./.github/workflows/cd.yml`) est en commentaire à la fin de `ct.yml` : un fichier `uses:` absent rendrait le workflow invalide. À décommenter quand le CD existe.
 - `concurrency: production-deploy` partagé par tous les jobs de déploiement ; le CT est lui-même en file (`ct-main`, jamais annulé).
 - Un commit qui ne touche que l'application (frontend, API) se déploie avec le bundle du **champion** actuel : `python -m ml.tracking fetch --alias champion --dst <dir>` (SHA-256 vérifié), **jamais** « latest ».
-- **À adapter dans le CI** (branche `feature/ci`) : la garde « aucun fichier dans `data/` ou `models/` » doit maintenant accepter les pointeurs `*.dvc` et les `manifest.json` / `split_manifest.json` committés en phase 10 (ils ne contiennent aucune ligne de données).
+- **À adapter dans le CI** (branche `feature/ci`) : la garde « aucun fichier dans `data/` ou `models/` » doit maintenant accepter les pointeurs `*.dvc` et les `manifest.json` / `split_manifest.json` committés en phase 10 (ils ne contiennent aucune ligne de données). **Vérifié le 2026-12-17** dans un clone jetable fusionnant `feature/ci` et `feature/mlops` : sans ce changement, l'étape échoue sur ces 8 fichiers ; avec la ligne ci-dessous, elle passe et détecte toujours un vrai CSV. Le reste du job (ruff, pytest sans données, couverture ≥ 90 %) passe : 321 tests réussis, 6 ignorés (données réelles absentes), couverture 92,87 % (simulation Windows ; le runner Ubuntu reste à confirmer).
+
+```bash
+found=$(find data models -type f ! -name .gitkeep ! -name '*.dvc' ! -name manifest.json ! -name split_manifest.json 2>/dev/null || true)
+```
+
+  Le CI ne vérifie pas encore le frontend (`npm ci`, `npm run lint`, `npx tsc -b`, `npx vitest run --coverage`, `npm run build` dans `frontend/`) : à ajouter côté DevOps.
 
 ## 11. Métriques Prometheus ✅ (complétées en phase 13)
 
@@ -463,7 +469,7 @@ Ma partie (application web, ML, MLOps) est terminée et vérifiée en local (pha
 | 1 | CI | tests backend (ruff, pytest ≥ 90 %), frontend (lint, types, Vitest, build), smoke test | adapter la garde `data/`/`models/` aux pointeurs DVC ; ajouter `tests/unit/test_final_report.py` et les tests de phase 13 (aucune action spéciale : `pytest` les prend) | §7, §10 |
 | 2 | Image Docker | contenu requis (§2), `requirements.txt`, bundle vérifiable par SHA-256 | Dockerfile API + frontend, tag `model-v3-4fcf2d3`, digest enregistré | §2, §14 |
 | 3 | DVC remote S3 | pipeline `dvc.yaml`, pointeurs et `dvc.lock` committés, remote local testé | bucket S3 eu-west-3, rôle IAM, `dvc remote add` dans le dépôt (sans secret), `dvc push` initial | §8, [DVC.md](DVC.md) |
-| 4 | MLflow partagé | `ml/tracking.py`, registry, alias, CLI `fetch` | serveur MLflow (K3s), stockage des artefacts, `MLFLOW_TRACKING_URI` ; ré-enregistrer le champion par `python -m ml.ct run --force` | §9 |
+| 4 | MLflow partagé | `ml/tracking.py`, registry, alias, CLI `fetch` | serveur MLflow (K3s), stockage des artefacts, `MLFLOW_TRACKING_URI` ; reprendre l'historique local v1-v3 (§16.5) | §9 |
 | 5 | CT dans GitHub Actions | `ct.yml` (désactivé), `ml/ct.py`, politique v1 gelée | variables/secrets, OIDC AWS, `CT_ENABLED=true`, épingler les actions par SHA | §10, [CONTINUOUS_TRAINING.md](CONTINUOUS_TRAINING.md) |
 | 6 | CD | contrat de sortie du CT, `ml.ct confirm`, smoke test avec version et SHA-256 | workflow `cd.yml`, déploiement K3s, rollback `kubectl rollout undo`, job `promote-champion` | §10, §12, §13 |
 | 7 | Kubernetes | sondes (`/health`, `/ready`), ressources mesurées, 1 worker par pod, variables | manifests, Secrets, volume ou base pour l'historique (`DATABASE_URL`), ingress `/api` | §2, §5, §6 |
@@ -473,11 +479,44 @@ Ma partie (application web, ML, MLOps) est terminée et vérifiée en local (pha
 
 Points d'attention : la base d'historique locale (`var/maintenanceops.db`) est un SQLite de démonstration (un pod, pas de partage) ; les branches locales `feature/frontend`, `feature/mlops` et `scenario/d-rejected` ne sont **pas publiées** (validation de Doua avant tout push) ; `scenario/d-rejected` est une preuve de refus et ne doit **jamais** être fusionnée.
 
-## 16. Journal des changements
+## 16. Récupérer le code, les données, le bundle v3 et l'historique MLflow
+
+Aucune donnée, aucun modèle et aucune base ne sont dans Git. Voici comment obtenir chaque élément ; chaque procédure a été **exécutée et vérifiée le 2026-12-17** dans un clone propre ou sur une copie, sauf mention contraire.
+
+### 16.1 Code
+
+Branches empilées `feature/ml-training` → `feature/backend-api` → `feature/frontend` → `feature/mlops`, fusionnées dans `develop` par pull requests (ordre : voir la PR de publication). Après fusion : `git clone` puis `git switch develop`. La branche locale `scenario/d-rejected` (preuve du scénario D) n'est **pas** publiée.
+
+### 16.2 Données (aujourd'hui, sans remote DVC)
+
+Reconstruction déterministe à partir du fichier public UCI : procédure « From a fresh clone » du [README](../README.md). Vérification : les 5 fichiers reconstruits (4 splits + D2) ont exactement le md5 des pointeurs `.dvc` committés ; `dvc repro` redonne un `model.joblib` de SHA-256 `4fcf2d3d…2ec499` (= v3) et des métriques de validation identiques ; l'API démarrée sur ce bundle passe le smoke test 11/11. Seul `models/metadata.json` diffère (date et commit d'entraînement) : ne pas committer `dvc.lock` ni les `.dvc` modifiés (`git restore dvc.lock data`).
+
+### 16.3 Données (cible : remote S3)
+
+Quand le bucket et le rôle existent (§8) : `dvc remote add -d storage s3://<bucket>/dvc` puis `dvc remote modify storage region eu-west-3`, committés dans `.dvc/config` (aucun secret : identifiants via OIDC ou profil AWS). Doua pousse ensuite tout l'historique depuis sa machine, qui possède le cache de D1, D2 et des splits (~1,1 Mo) : `dvc push --all-commits`. Ensuite, n'importe quel clone fait `dvc pull`. *Non testé : il dépend du bucket.*
+
+### 16.4 Bundle officiel v3 (à déployer)
+
+| Élément | Valeur |
+|---|---|
+| Version | `v3` (registry `maintenanceops-failure-classifier`, alias `champion`) |
+| Run MLflow | `8ec6f3d671e349c2b462168283df7f02` |
+| `artifact_sha256` | `4fcf2d3d935b6cacb519baae26747ad68cce8942eda8648245f699257e2ec499` |
+| SHA-256 de `manifest.json` | `51ce96aebce4f9ad3f8f986068fc7081224d805b481328b6960fe28e7258e670` |
+| Contenu | 7 fichiers, 436 Kio : `model.joblib`, `metadata.json`, `evaluation.json`, `input_profile.json`, `promotion_policy.json`, `selection.json`, `manifest.json` |
+
+Le bundle est stocké comme artefact `bundle/` du run v3 dans MLflow : `mlflow artifacts download -r 8ec6f3d671e349c2b462168283df7f02 -a bundle -d <dossier>` (avec `MLFLOW_TRACKING_URI`). Vérifié : 7/7 fichiers identiques à la release locale `var/releases/v3`. L'API recalcule les SHA-256 du manifeste au démarrage et refuse un bundle altéré. Smoke test après déploiement : `--expect-model-version v3 --expect-sha256 4fcf2d3d935b6cacb519baae26747ad68cce8942eda8648245f699257e2ec499`. Le bundle reconstruit en §16.2 porte le label `C2-4fcf2d3d935b` : même artefact, mais seul le bundle officiel porte `v3` et les identifiants du registry.
+
+### 16.5 Historique MLflow (7 runs, versions v1 à v3)
+
+Les artefacts sont référencés en URI relatives (`mlflow-artifacts:/1/<run>/…`), donc l'historique local est **portable tel quel** : copier `var/mlflow/mlflow.db` (1,2 Mo) et `var/mlflow/artifacts/` (4 Mo), puis lancer `mlflow server --backend-store-uri sqlite:///<chemin>/mlflow.db --artifacts-destination <dossier ou s3://<bucket>/mlflow>` (après `aws s3 sync` du dossier `artifacts/` vers ce préfixe S3). Vérifié sur une copie servie par un second serveur local : `champion = 3`, versions 1, 2 et 3, `python -m ml.tracking fetch --alias champion` renvoie l'artefact v3 avec SHA-256 vérifié. Variante avec PostgreSQL : nécessite une migration de base (non testée). Alternative sans migration : sur un serveur vide, `python -m ml.ct run --force` ré-enregistre le champion, mais la numérotation repart à 1 (la traçabilité reste assurée par le SHA-256 et le commit). La copie des fichiers est faite par Doua (transfert hors Git, vers le volume ou le bucket fourni par Imane).
+
+## 17. Journal des changements
 
 | Date | Version | Changement |
 |---|---|---|
 | 2026-12-16 | 0.1 | Création : contrats d'API, exécution, variables, S3/IAM, MLflow, CT→CD, métriques (provisoires) |
+| 2026-12-17 | 0.15 | Préparation de la publication : récupération du code, des données, du bundle v3 et de MLflow (§16, procédures vérifiées) ; correctif de la garde CI testé et vérification du frontend à ajouter au CI (§10) |
 | 2026-12-17 | 0.14 | Phase 14 : scénarios A-D exécutés ; **champion v3** (C2/D2) ; mesures v3 (§6.0) ; bundle à déployer (§10) ; état final et liste des intégrations en attente (§15) |
 | 2026-12-17 | 0.13 | Phase 13 : métriques complétées (§11), règles d'alerte et PromQL proposées, Model Card avec identifiants du registry |
 | 2026-12-17 | 0.12 | Phase 12 : `ct.yml` (désactivé jusqu'à `CT_ENABLED`), contrat CT → CD réel (§10), rollback (§13), garde CI à adapter pour les pointeurs DVC |

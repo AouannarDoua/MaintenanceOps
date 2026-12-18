@@ -184,11 +184,43 @@ Production build served locally (same proxy rules as the cloud): `npm --prefix f
 
 Tests, coverage and the scenarios are described in [docs/TESTING.md](docs/TESTING.md).
 
+## From a fresh clone (no DVC remote yet)
+
+Until the shared S3 DVC remote exists, `dvc pull` has nothing to pull from. The data and the
+champion model can be rebuilt **exactly** from the public UCI file: the splits and the training
+set are deterministic, and their MD5 is checked against the committed `.dvc` pointers.
+Procedure verified on 2026-12-17 in a clean clone: 5/5 data files identical to the pointers,
+model SHA-256 identical to champion v3, API smoke test 11/11.
+
+```powershell
+git clone https://github.com/AouannarDoua/MaintenanceOps.git
+cd MaintenanceOps
+git switch develop                         # once the pull requests are merged
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
+npm --prefix frontend ci
+
+python -m ml.download_data                 # data/raw/ai4i2020.csv from UCI (CC BY 4.0)
+python -m ml.split_data                    # frozen splits (seed 42)
+python -m ml.build_training_set --version D2
+dvc repro                                  # validate -> prepare -> train -> evaluate
+dvc status                                 # data files: "not in cache" is expected without a remote; "modified" is not
+python -m ml.package                       # bundle/ for the API
+(Get-FileHash models\model.joblib -Algorithm SHA256).Hash   # 4FCF2D3D...2EC499 = champion v3
+git restore dvc.lock data                  # only metadata dates and line endings differ: do not commit
+```
+
+Then start the API and the web application (*Run the whole application locally*). The rebuilt
+bundle is labelled `C2-4fcf2d3d935b` (same artifact as v3, but not fetched from the Model
+Registry); the official `v3` release bundle and the MLflow history are described in
+[docs/DEVOPS_HANDOFF.md](docs/DEVOPS_HANDOFF.md) §16.
+
 ## Reproduce the training pipeline (DVC)
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-dvc pull          # data, frozen splits and pipeline outputs from the DVC remote
+dvc pull          # once a DVC remote is configured (see docs/DVC.md); otherwise see above
 dvc repro         # validate -> prepare -> train -> evaluate (only what changed)
 dvc metrics show
 ```
@@ -212,3 +244,12 @@ All versions are pinned and verified with Python 3.12.10 (`scripts/check_env.py`
 - [Data card — source, license, quality, splits](docs/DATA_CARD.md)
 - [Model selection — comparison and decision](docs/MODEL_SELECTION.md)
 - [DevOps handoff (contract with the DevOps & Cloud part)](docs/DEVOPS_HANDOFF.md)
+- [Model card — champion v3, validation and final test results](docs/MODEL_CARD.md)
+- [Testing — commands, coverage, isolation of real artifacts](docs/TESTING.md)
+- [DVC — data versioning and pipeline](docs/DVC.md)
+- [MLflow — tracking and Model Registry](docs/MLFLOW.md)
+- [Continuous Training — triggers, promotion, CT → CD contract](docs/CONTINUOUS_TRAINING.md)
+- [Monitoring — Prometheus metrics, PromQL, proposed alert rules](docs/MONITORING.md)
+- [Scenarios A-D and final test evaluation](docs/SCENARIOS.md)
+- [Final report (French) — web application, ML and MLOps part](docs/RAPPORT_FINAL.md)
+- [Evidence index](docs/evidence/README.md)
