@@ -1,7 +1,7 @@
 # DevOps Handoff — contrat d'intégration ML & MLOps ↔ DevOps & Cloud
 
 > **Auteure** : Doua (application web, ML & MLOps) · **Destinataire** : Imane (DevOps & Cloud)
-> **Version** : 0.16 (correspondance des commits, 2026-12-19), document **vivant** mis à jour à chaque phase.
+> **Version** : 0.17 (correction du CI et ordre des pull requests, 2026-12-19), document **vivant** mis à jour à chaque phase.
 >
 > **Répartition révisée le 2026-12-17** : Doua réalise toute l'application web (frontend React + backend FastAPI), le ML et le MLOps. Imane réalise le DevOps & Cloud (CI/CD, Playwright, SonarQube Cloud, Docker, registre, Terraform/AWS, K3s, déploiement, smoke tests en pipeline, rollback, Prometheus/Grafana/Alertmanager). Ce document décrit **ce dont l'application a besoin** ; l'infrastructure reste entièrement à Imane.
 
@@ -13,7 +13,9 @@ Ce document permet à Imane de commencer sa partie **sans attendre** la fin de l
 | 🟡 **Provisoire** | Forme décidée ; valeurs ou détails confirmés plus tard (phase indiquée) |
 | ⏳ **À venir** | Pas encore produit |
 
-Toute modification d'un élément ✅ sera signalée explicitement dans le journal des changements (§17).
+Toute modification d'un élément ✅ sera signalée explicitement dans le journal des changements (§18).
+
+**Par où commencer (Imane)** : 1) corriger la garde du CI (§17.1), premier point bloquant ; 2) suivre l'ordre des pull requests (§17.3) ; 3) prendre les intégrations dans la liste du §15 ; 4) récupérer les données, le bundle v3 et MLflow (§16).
 
 ---
 
@@ -172,7 +174,7 @@ Toutes les réponses portent l'en-tête `X-Request-ID` (repris de la requête s'
 
 - Les champs supplémentaires sont **refusés**. Les valeurs `NaN` et `Infinity` sont refusées.
 - Les entiers sont acceptés pour les champs numériques (`1500` comme `1500.0`).
-- Côté frontend, Imane peut reprendre ces bornes pour une validation immédiate. **L'API reste la référence.**
+- Le frontend (livré en phase 7) lit ces bornes par `GET /model/input-schema`. **L'API reste la référence.**
 - Les bornes rejettent les valeurs physiquement impossibles. Pour une valeur hors de la plage observée mais dans les bornes, la prédiction est une **extrapolation**. Le frontend peut l'afficher comme un avertissement (proposition à discuter).
 
 ### `POST /predict` — réponse 200
@@ -369,13 +371,13 @@ npm run build
 | Préfixe `mlflow-artifacts/` | Artefacts MLflow | Lecture + écriture | Lecture |
 | Préfixe `releases/vN/` | Bundles des modèles **acceptés** | Écriture | **Lecture seule** |
 
-- **Authentification CI : GitHub Actions OIDC** (`aws-actions/configure-aws-credentials`, `permissions: id-token: write`). Le trust est limité au dépôt et à la branche `main` (`token.actions.githubusercontent.com:sub = repo:<owner>/MaintenanceOps:ref:refs/heads/main`). **Aucune clé d'accès** n'est stockée dans GitHub.
+- **Authentification CI : GitHub Actions OIDC** (`aws-actions/configure-aws-credentials`, `permissions: id-token: write`). Le trust est limité au dépôt et à la branche `main` (`token.actions.githubusercontent.com:sub = repo:AouannarDoua/MaintenanceOps:ref:refs/heads/main`). **Aucune clé d'accès** n'est stockée dans GitHub.
 - Deux rôles à privilèges minimaux : `maintenanceops-ct` et `maintenanceops-cd`.
 - Bucket : chiffrement SSE-S3, blocage de l'accès public, versioning activé (protection des releases).
 - Volume des données **mesuré** en phase 2 : 1,10 Mo au total (1 096 378 octets : fichier brut de 0,52 Mo, quatre partitions, D1 et manifestes). Artefacts de modèle **mesurés** en phase 4 : 146 Ko par version (`model.joblib` + `metadata.json`). Total attendu : quelques dizaines de Mo.
 - **DVC livré (phase 10)** : `dvc.yaml`, `dvc.lock`, pointeurs `.dvc` committés ; remote **local temporaire** (`var/dvc-remote`, configuré dans `.dvc/config.local`, non committé). Volume réel du remote : 7 objets, 392 Ko. Pour brancher S3 : `dvc remote add -d s3 s3://<bucket>/dvc` puis `dvc remote modify s3 region eu-west-3` (committé, sans secret) et `dvc push -r s3` ([DVC.md §4](DVC.md)).
 - Dans un job CI : `pip install -r requirements-ml.txt`, credentials OIDC, puis `dvc pull` (ou `dvc pull data/train/train.csv.dvc data/splits/validation.csv.dvc data/splits/test.csv.dvc` pour ne récupérer que les entrées du pipeline) et `dvc repro`.
-- **En attente** : le nom du compte GitHub propriétaire (nécessaire au trust OIDC).
+- Compte GitHub propriétaire (pour le trust OIDC) : `AouannarDoua`.
 
 ## 9. Besoins MLflow 🟡 (MLflow sur K3s, provisoire)
 
@@ -396,7 +398,7 @@ Modèle enregistré : `maintenanceops-failure-classifier`. Alias utilisés : `ca
 
 Détails, exemple réel et garanties : [CONTINUOUS_TRAINING.md §5](CONTINUOUS_TRAINING.md). Le contrat a été exercé de bout en bout en local en phase 14 (scénarios A et B : `release` → déploiement staging → smoke test 12/12 → `confirm`) ; les refus (A1, B1, D) n'ont produit ni version, ni bundle, ni déploiement.
 
-**Bundle à déployer aujourd'hui (champion v3)** : `var/releases/v3/` en local (à publier sur S3 par le premier cycle CT dans GitHub Actions) ; `model_version=v3`, `artifact_sha256=4fcf2d3d935b6cacb519baae26747ad68cce8942eda8648245f699257e2ec499`, `mlflow_run_id=8ec6f3d671e349c2b462168283df7f02`.
+**Bundle à déployer aujourd'hui (champion v3)** : `var/releases/v3/` sur la machine de Doua, ou téléchargé depuis MLflow (§16.4) ; **à copier une fois à la main sur S3** (§16.4), car aucun cycle CT ne le republiera ; `model_version=v3`, `artifact_sha256=4fcf2d3d935b6cacb519baae26747ad68cce8942eda8648245f699257e2ec499`, `mlflow_run_id=8ec6f3d671e349c2b462168283df7f02`.
 
 - Workflow CT : [`.github/workflows/ct.yml`](../.github/workflows/ct.yml), désactivé tant que la variable de dépôt `CT_ENABLED` ≠ `true`. Variables à créer : `CT_ENABLED`, `AWS_REGION`, `AWS_CT_ROLE_ARN`, `MLFLOW_TRACKING_URI`, `RELEASES_S3_URI` ; secrets si auth MLflow : `MLFLOW_TRACKING_USERNAME`, `MLFLOW_TRACKING_PASSWORD`. L'action `aws-actions/configure-aws-credentials@v5` est à épingler sur un SHA.
 - **Sorties du job `train-and-decide`** (= entrées du CD) : `status`, `model_version` (`vN`), `mlflow_run_id`, `bundle_s3_uri`, `bundle_manifest_sha256`, `artifact_sha256` ; `git_sha` = `github.sha`.
@@ -404,13 +406,8 @@ Détails, exemple réel et garanties : [CONTINUOUS_TRAINING.md §5](CONTINUOUS_T
 - L'appel au CD (`uses: ./.github/workflows/cd.yml`) est en commentaire à la fin de `ct.yml` : un fichier `uses:` absent rendrait le workflow invalide. À décommenter quand le CD existe.
 - `concurrency: production-deploy` partagé par tous les jobs de déploiement ; le CT est lui-même en file (`ct-main`, jamais annulé).
 - Un commit qui ne touche que l'application (frontend, API) se déploie avec le bundle du **champion** actuel : `python -m ml.tracking fetch --alias champion --dst <dir>` (SHA-256 vérifié), **jamais** « latest ».
-- **À adapter dans le CI** (branche `feature/ci`) : la garde « aucun fichier dans `data/` ou `models/` » doit maintenant accepter les pointeurs `*.dvc` et les `manifest.json` / `split_manifest.json` committés en phase 10 (ils ne contiennent aucune ligne de données). **Vérifié le 2026-12-17** dans un clone jetable fusionnant `feature/ci` et `feature/mlops` : sans ce changement, l'étape échoue sur ces 8 fichiers ; avec la ligne ci-dessous, elle passe et détecte toujours un vrai CSV. Le reste du job (ruff, pytest sans données, couverture ≥ 90 %) passe : 321 tests réussis, 6 ignorés (données réelles absentes), couverture 92,87 % (simulation Windows ; le runner Ubuntu reste à confirmer).
-
-```bash
-found=$(find data models -type f ! -name .gitkeep ! -name '*.dvc' ! -name manifest.json ! -name split_manifest.json 2>/dev/null || true)
-```
-
-  Le CI ne vérifie pas encore le frontend (`npm ci`, `npm run lint`, `npx tsc -b`, `npx vitest run --coverage`, `npm run build` dans `frontend/`) : à ajouter côté DevOps.
+- Dans l'exemple en commentaire de `ct.yml`, l'entrée `bundle_sha256` du CD correspond à la sortie `bundle_manifest_sha256` du job `train-and-decide`.
+- **CI à corriger avant les pull requests** (garde `data/`/`models/`, contrôles du frontend) : instructions complètes en §17.
 
 ## 11. Métriques Prometheus ✅ (complétées en phase 13)
 
@@ -468,7 +465,7 @@ Ma partie (application web, ML, MLOps) est terminée et vérifiée en local (pha
 
 | # | Élément | Ce qui est prêt (Doua) | À faire (Imane) | Réf. |
 |---|---|---|---|---|
-| 1 | CI | tests backend (ruff, pytest ≥ 90 %), frontend (lint, types, Vitest, build), smoke test | adapter la garde `data/`/`models/` aux pointeurs DVC ; ajouter `tests/unit/test_final_report.py` et les tests de phase 13 (aucune action spéciale : `pytest` les prend) | §7, §10 |
+| 1 | CI | tests backend (ruff, pytest ≥ 90 %), frontend (lint, types, Vitest, build), smoke test | **corriger la garde `data/`/`models/` (bloquant)**, puis ajouter la tâche frontend ; les nouveaux tests backend sont pris par `pytest` sans action | §7, §17 |
 | 2 | Image Docker | contenu requis (§2), `requirements.txt`, bundle vérifiable par SHA-256 | Dockerfile API + frontend, tag `model-v3-4fcf2d3`, digest enregistré | §2, §14 |
 | 3 | DVC remote S3 | pipeline `dvc.yaml`, pointeurs et `dvc.lock` committés, remote local testé | bucket S3 eu-west-3, rôle IAM, `dvc remote add` dans le dépôt (sans secret), `dvc push` initial | §8, [DVC.md](DVC.md) |
 | 4 | MLflow partagé | `ml/tracking.py`, registry, alias, CLI `fetch` | serveur MLflow (K3s), stockage des artefacts, `MLFLOW_TRACKING_URI` ; reprendre l'historique local v1-v3 (§16.5) | §9 |
@@ -479,7 +476,7 @@ Ma partie (application web, ML, MLOps) est terminée et vérifiée en local (pha
 | 9 | E2E Playwright | sélecteurs accessibles, pages testées en unitaire (71 tests) | tests E2E sur l'environnement déployé | §7 |
 | 10 | SonarQube Cloud | rapports `coverage.xml` (backend) et `lcov.info` (frontend) | projet SonarQube Cloud, quality gate | §7 |
 
-Points d'attention : la base d'historique locale (`var/maintenanceops.db`) est un SQLite de démonstration (un pod, pas de partage) ; les branches locales `feature/frontend`, `feature/mlops` et `scenario/d-rejected` ne sont **pas publiées** (validation de Doua avant tout push) ; `scenario/d-rejected` est une preuve de refus et ne doit **jamais** être fusionnée.
+Points d'attention : la base d'historique locale (`var/maintenanceops.db`) est un SQLite de démonstration (un pod, pas de partage) ; `feature/ml-training`, `feature/backend-api`, `feature/frontend` et `feature/mlops` sont publiées ; `scenario/d-rejected` reste locale chez Doua : c'est une preuve de refus, à ne **jamais** fusionner.
 
 ## 16. Récupérer le code, les données, le bundle v3 et l'historique MLflow
 
@@ -487,7 +484,7 @@ Aucune donnée, aucun modèle et aucune base ne sont dans Git. Voici comment obt
 
 ### 16.1 Code
 
-Branches empilées `feature/ml-training` → `feature/backend-api` → `feature/frontend` → `feature/mlops`, fusionnées dans `develop` par pull requests (ordre : voir la PR de publication). Après fusion : `git clone` puis `git switch develop`. La branche locale `scenario/d-rejected` (preuve du scénario D) n'est **pas** publiée.
+Branches empilées `feature/ml-training` → `feature/backend-api` → `feature/frontend` → `feature/mlops`, à fusionner dans `develop` par pull requests (ordre : §17.3). Dès maintenant, tout le code est sur `feature/mlops` : `git clone https://github.com/AouannarDoua/MaintenanceOps.git` puis `git switch feature/mlops` (`develop` ne contient encore que le squelette du projet). Après les fusions : `git switch develop`. La branche locale `scenario/d-rejected` (preuve du scénario D) n'est **pas** publiée.
 
 ### 16.2 Données (aujourd'hui, sans remote DVC)
 
@@ -495,7 +492,7 @@ Reconstruction déterministe à partir du fichier public UCI : procédure « Fro
 
 ### 16.3 Données (cible : remote S3)
 
-Quand le bucket et le rôle existent (§8) : `dvc remote add -d storage s3://<bucket>/dvc` puis `dvc remote modify storage region eu-west-3`, committés dans `.dvc/config` (aucun secret : identifiants via OIDC ou profil AWS). Doua pousse ensuite tout l'historique depuis sa machine, qui possède le cache de D1, D2 et des splits (~1,1 Mo) : `dvc push --all-commits`. Ensuite, n'importe quel clone fait `dvc pull`. *Non testé : il dépend du bucket.*
+Quand le bucket et le rôle existent (§8) : `dvc remote add -d s3 s3://<bucket>/dvc` puis `dvc remote modify s3 region eu-west-3`, committés dans `.dvc/config` (aucun secret : identifiants via OIDC ou profil AWS). Doua pousse ensuite tout l'historique depuis sa machine, qui possède le cache de D1, D2 et des splits (~1,1 Mo) : `dvc push --all-commits`. Ensuite, n'importe quel clone fait `dvc pull`. *Non testé : il dépend du bucket.*
 
 ### 16.4 Bundle officiel v3 (à déployer)
 
@@ -509,15 +506,119 @@ Quand le bucket et le rôle existent (§8) : `dvc remote add -d storage s3://<bu
 
 Le bundle est stocké comme artefact `bundle/` du run v3 dans MLflow : `mlflow artifacts download -r 8ec6f3d671e349c2b462168283df7f02 -a bundle -d <dossier>` (avec `MLFLOW_TRACKING_URI`). Vérifié : 7/7 fichiers identiques à la release locale `var/releases/v3`. L'API recalcule les SHA-256 du manifeste au démarrage et refuse un bundle altéré. Smoke test après déploiement : `--expect-model-version v3 --expect-sha256 4fcf2d3d935b6cacb519baae26747ad68cce8942eda8648245f699257e2ec499`. Le bundle reconstruit en §16.2 porte le label `C2-4fcf2d3d935b` : même artefact, mais seul le bundle officiel porte `v3` et les identifiants du registry.
 
+**Première publication sur S3 (manuelle)** : quand le bucket existe, `aws s3 cp --recursive <dossier du bundle v3> s3://<bucket>/releases/v3/`, avec un profil autorisé à écrire dans `releases/`. Le CT ne publie qu'un candidat accepté **et différent** du champion : une fois l'historique migré (§16.5), un réentraînement de la configuration actuelle redonne le même modèle et se termine au mieux par `unchanged`, sans publication. *Non testé : il dépend du bucket.*
+
 ### 16.5 Historique MLflow (7 runs, versions v1 à v3)
 
-Les artefacts sont référencés en URI relatives (`mlflow-artifacts:/1/<run>/…`), donc l'historique local est **portable tel quel** : copier `var/mlflow/mlflow.db` (1,2 Mo) et `var/mlflow/artifacts/` (4 Mo), puis lancer `mlflow server --backend-store-uri sqlite:///<chemin>/mlflow.db --artifacts-destination <dossier ou s3://<bucket>/mlflow>` (après `aws s3 sync` du dossier `artifacts/` vers ce préfixe S3). Vérifié sur une copie servie par un second serveur local : `champion = 3`, versions 1, 2 et 3, `python -m ml.tracking fetch --alias champion` renvoie l'artefact v3 avec SHA-256 vérifié. Variante avec PostgreSQL : nécessite une migration de base (non testée). Alternative sans migration : sur un serveur vide, `python -m ml.ct run --force` ré-enregistre le champion, mais la numérotation repart à 1 (la traçabilité reste assurée par le SHA-256 et le commit). La copie des fichiers est faite par Doua (transfert hors Git, vers le volume ou le bucket fourni par Imane).
+Les artefacts sont référencés en URI relatives (`mlflow-artifacts:/1/<run>/…`), donc l'historique local est **portable tel quel** : copier `var/mlflow/mlflow.db` (1,2 Mo) et `var/mlflow/artifacts/` (4 Mo), puis lancer `mlflow server --backend-store-uri sqlite:///<chemin>/mlflow.db --artifacts-destination <dossier ou s3://<bucket>/mlflow-artifacts>` (après `aws s3 sync` du dossier `artifacts/` vers ce préfixe S3). Vérifié sur une copie servie par un second serveur local : `champion = 3`, versions 1, 2 et 3, `python -m ml.tracking fetch --alias champion` renvoie l'artefact v3 avec SHA-256 vérifié. Variante avec PostgreSQL : nécessite une migration de base (non testée). Alternative sans migration : sur un serveur vide, `python -m ml.ct run --force` ré-enregistre le champion, mais la numérotation repart à 1 (la traçabilité reste assurée par le SHA-256 et le commit). La copie des fichiers est faite par Doua (transfert hors Git, vers le volume ou le bucket fourni par Imane).
 
-## 17. Journal des changements
+## 17. Corriger le CI et fusionner les branches (à faire par Imane, en premier)
+
+État au 2026-12-19 : aucune pull request n'est ouverte et `feature/ci` n'a pas été modifiée par Doua. La correction du CI est faite par Imane ; l'ouverture et la fusion des pull requests attendent l'accord de Doua.
+
+### 17.1 Correction bloquante : la garde `data/` / `models/`
+
+**Problème** : l'étape « Guard - no dataset, model or secret file in the checkout » de `.github/workflows/ci.yml` refuse tout fichier dans `data/` et `models/`, sauf `.gitkeep`. Depuis la phase 10, `feature/mlops` y versionne 8 fichiers légitimes (6 pointeurs `.dvc`, `manifest.json`, `split_manifest.json`), sans aucune ligne de données. La pull request de `feature/mlops` échouerait donc.
+
+**Où** : branche `feature/ci`, fichier `.github/workflows/ci.yml`, ligne 58. Rien d'autre à changer dans cette étape.
+
+```diff
+-          found=$(find data models -type f ! -name .gitkeep 2>/dev/null || true)
++          found=$(find data models -type f ! -name .gitkeep ! -name '*.dvc' ! -name manifest.json ! -name split_manifest.json 2>/dev/null || true)
+```
+
+```bash
+git fetch origin
+git switch feature/ci
+# modifier la ligne 58, puis :
+git diff                      # une seule ligne changée
+git add .github/workflows/ci.yml
+git commit -m "ci: allow DVC pointers and data manifests in the data guard"
+git push origin feature/ci    # push normal, jamais --force
+```
+
+**Vérifier la nouvelle ligne** (Git Bash ou Linux, dans un clone **neuf** sur `feature/mlops`, sans données reconstruites) :
+
+```bash
+git switch feature/mlops
+find data models -type f ! -name .gitkeep | wc -l    # 8 : l'ancienne garde échoue
+find data models -type f ! -name .gitkeep ! -name '*.dvc' ! -name manifest.json ! -name split_manifest.json    # aucune ligne : la garde corrigée passe
+```
+
+Ne pas supprimer la garde et ne pas exclure tout `data/` : elle doit continuer à refuser un vrai fichier CSV ou un modèle.
+
+### 17.2 Ajouter les contrôles du frontend
+
+Le CI ne vérifie que Python. À ajouter **après** la fusion de `feature/frontend` (étape 4 du §17.3) : avant, le dossier `frontend/` n'existe pas dans `develop` et la tâche échouerait. Créer une branche depuis `develop` (par exemple `feature/ci-frontend`) et ajouter cette tâche sous `jobs:` dans `ci.yml`, au même niveau que `lint-and-test` :
+
+```yaml
+  frontend:
+    name: frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run test:coverage
+      - run: npm run build
+```
+
+### 17.3 Ordre des pull requests
+
+| Étape | Pull request | Base | Remarque |
+|---|---|---|---|
+| 1 | `feature/ci` | `develop` | avec la correction §17.1 ; à fusionner en premier pour que les suivantes soient vérifiées |
+| 2 | `feature/ml-training` | `develop` | contient aussi `feature/data-preparation`, qui n'a pas besoin de sa propre PR |
+| 3 | `feature/backend-api` | `develop` | API FastAPI |
+| 4 | `feature/frontend` | `develop` | application web et smoke test |
+| 5 | `feature/ci-frontend` (à créer) | `develop` | tâche frontend §17.2 |
+| 6 | `feature/mlops` | `develop` | DVC, MLflow, CT, monitoring, documentation |
+| 7 | `develop` | `main` | après un CI vert sur `develop` |
+
+- **Une PR à la fois, toujours vers `develop`** : ouvrir la suivante seulement après la fusion de la précédente. Les branches étant empilées, chaque PR ne montre alors que sa propre partie. `ci.yml` ne se déclenche que pour les PR vers `develop` ou `main` : une PR ouverte vers une autre branche `feature/…` ne serait **pas vérifiée**, et changer sa base ensuite ne relance pas le CI.
+- **« Create a merge commit » pour toutes les PR**, ni squash ni rebase : ces deux méthodes créent de nouveaux identifiants de commits et casseraient la traçabilité ([COMMIT_MAP.md](COMMIT_MAP.md)). On peut désactiver les deux autres méthodes dans *Settings → General → Pull Requests*, et ne pas activer « Require linear history ».
+- **Protection de `develop` et `main`** : rendre obligatoire le contrôle `lint-and-test` (GitHub ne le propose qu'après une première exécution), puis `frontend` après l'étape 5 ; interdire le force push.
+- Ne pas supprimer une branche `feature/…` avant la fin de l'étape 7.
+- À l'étape 7, `ct.yml` se déclenche sur `main`, mais sa tâche est ignorée tant que `CT_ENABLED` ne vaut pas `true`.
+
+### 17.4 Ce qui a été vérifié
+
+Simulation du 2026-12-19 dans un clone jetable : fusions successives dans `develop`, dans l'ordre du §17.3, sans aucun conflit. Commandes du CI rejouées après chaque fusion :
+
+| Après la fusion de | Fichiers bloqués par la garde actuelle | Par la garde corrigée | ruff | pytest | Couverture (seuil 90 %) |
+|---|---|---|---|---|---|
+| `feature/ci` | 0 | 0 | OK | 26 réussis | 100 % (pas encore de code mesuré) |
+| `feature/ml-training` | 0 | 0 | OK | 187 réussis, 6 ignorés | 95,72 % |
+| `feature/backend-api` | 0 | 0 | OK | 268 réussis, 6 ignorés | 96,13 % |
+| `feature/frontend` | 0 | 0 | OK | 273 réussis, 6 ignorés | 96,13 % |
+| `feature/mlops` | **8** | 0 | OK | 321 réussis, 6 ignorés | 92,87 % |
+
+- Les 6 tests ignorés demandent les données réelles, absentes du CI : c'est normal.
+- La garde corrigée refuse toujours un `.csv` ajouté dans `data/` et un `.joblib` ajouté dans `models/`.
+- Frontend, sur l'état final : les six commandes du §17.2 réussissent (71 tests, couverture 95,76 % des instructions).
+- **Limite** : simulation sous Windows (Python 3.12, Node 24), pas sur le runner Ubuntu. Le YAML du §17.2 est valide une fois inséré dans `ci.yml`, mais la tâche n'a **pas encore été exécutée sur GitHub Actions**.
+
+## 18. Journal des changements
 
 | Date | Version | Changement |
 |---|---|---|
 | 2026-12-16 | 0.1 | Création : contrats d'API, exécution, variables, S3/IAM, MLflow, CT→CD, métriques (provisoires) |
+| 2026-12-19 | 0.17 | §17 : correction de la garde du CI (par Imane), tâche frontend, ordre et méthode de fusion des pull requests. **Corrections** : v3 est à copier à la main sur S3, le CT ne le republiera pas (§10, §16.4) ; noms du remote DVC (`s3`) et du préfixe MLflow harmonisés (§16) ; état des branches (§15, §16.1) |
 | 2026-12-19 | 0.16 | Historique Git réécrit (fichiers identiques) : nouveaux identifiants de commits, table [COMMIT_MAP.md](COMMIT_MAP.md), clone à refaire (§14) |
 | 2026-12-17 | 0.15 | Préparation de la publication : récupération du code, des données, du bundle v3 et de MLflow (§16, procédures vérifiées) ; correctif de la garde CI testé et vérification du frontend à ajouter au CI (§10) |
 | 2026-12-17 | 0.14 | Phase 14 : scénarios A-D exécutés ; **champion v3** (C2/D2) ; mesures v3 (§6.0) ; bundle à déployer (§10) ; état final et liste des intégrations en attente (§15) |
