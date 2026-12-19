@@ -1,7 +1,7 @@
 # DevOps Handoff — contrat d'intégration ML & MLOps ↔ DevOps & Cloud
 
 > **Auteure** : Doua (application web, ML & MLOps) · **Destinataire** : Imane (DevOps & Cloud)
-> **Version** : 0.15 (préparation de la publication, 2026-12-17), document **vivant** mis à jour à chaque phase.
+> **Version** : 0.16 (correspondance des commits, 2026-12-19), document **vivant** mis à jour à chaque phase.
 >
 > **Répartition révisée le 2026-12-17** : Doua réalise toute l'application web (frontend React + backend FastAPI), le ML et le MLOps. Imane réalise le DevOps & Cloud (CI/CD, Playwright, SonarQube Cloud, Docker, registre, Terraform/AWS, K3s, déploiement, smoke tests en pipeline, rollback, Prometheus/Grafana/Alertmanager). Ce document décrit **ce dont l'application a besoin** ; l'infrastructure reste entièrement à Imane.
 
@@ -460,6 +460,8 @@ Une livraison relie : la version du modèle (`vN`), le commit Git (40 caractère
 
 Le digest est enregistré comme tag de la version MLflow et comme annotation du Deployment K8s. Il ne figure pas dans `metadata.json`, car il n'est connu qu'après la construction de l'image.
 
+**Historique réécrit le 2026-12-19** : les identifiants de commits ont changé sur toutes les branches. Un clone antérieur est à refaire (ne pas pousser depuis l'ancienne copie). Le `git_commit` de v1, v2 et v3 (bundle, MLflow, `/metrics`) reste l'ancien identifiant ; correspondance dans [COMMIT_MAP.md](COMMIT_MAP.md).
+
 ## 15. État final et intégrations en attente (DevOps)
 
 Ma partie (application web, ML, MLOps) est terminée et vérifiée en local (phases 0 à 14). Tout ce qui suit dépend de l'infrastructure d'Imane et reste **en attente d'intégration DevOps** ; rien n'a été déployé dans le cloud.
@@ -516,6 +518,7 @@ Les artefacts sont référencés en URI relatives (`mlflow-artifacts:/1/<run>/�
 | Date | Version | Changement |
 |---|---|---|
 | 2026-12-16 | 0.1 | Création : contrats d'API, exécution, variables, S3/IAM, MLflow, CT→CD, métriques (provisoires) |
+| 2026-12-19 | 0.16 | Historique Git réécrit (fichiers identiques) : nouveaux identifiants de commits, table [COMMIT_MAP.md](COMMIT_MAP.md), clone à refaire (§14) |
 | 2026-12-17 | 0.15 | Préparation de la publication : récupération du code, des données, du bundle v3 et de MLflow (§16, procédures vérifiées) ; correctif de la garde CI testé et vérification du frontend à ajouter au CI (§10) |
 | 2026-12-17 | 0.14 | Phase 14 : scénarios A-D exécutés ; **champion v3** (C2/D2) ; mesures v3 (§6.0) ; bundle à déployer (§10) ; état final et liste des intégrations en attente (§15) |
 | 2026-12-17 | 0.13 | Phase 13 : métriques complétées (§11), règles d'alerte et PromQL proposées, Model Card avec identifiants du registry |

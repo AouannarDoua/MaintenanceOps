@@ -2,6 +2,8 @@
 
 > Instantané au 2026-12-17 du modèle servi. La Model Card **de référence est dynamique** : `GET /model-card` et la page « Model Information » sont construites à partir du bundle réellement chargé (vérification SHA-256 au démarrage). Ce document reprend la réponse réelle de l'API ([final_model_card_v3.json](evidence/phase14/final_model_card_v3.json)).
 
+> **Identifiants de commits** : ceux cités ici datent d'avant la réécriture de l'historique du 2026-12-19 ; commits actuels dans [COMMIT_MAP.md](COMMIT_MAP.md).
+
 ## Identité
 
 | Champ | Valeur |

@@ -2,6 +2,8 @@
 
 Fichiers produits par les exécutions réelles du 2026-12-17 (sorties de commandes, rapports JSON, captures). Aucun n'a été modifié à la main après génération, sauf mention contraire.
 
+> **Identifiants de commits** : ceux cités ici datent d'avant la réécriture de l'historique du 2026-12-19 ; commits actuels dans [COMMIT_MAP.md](../COMMIT_MAP.md).
+
 | Dossier | Phase | Contenu |
 |---|---|---|
 | [phase9/](phase9/) | 9, intégration locale | lint, tests backend et frontend, build, smoke test 13/13 via le proxy du frontend |

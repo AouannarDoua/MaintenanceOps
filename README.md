@@ -253,3 +253,4 @@ All versions are pinned and verified with Python 3.12.10 (`scripts/check_env.py`
 - [Scenarios A-D and final test evaluation](docs/SCENARIOS.md)
 - [Final report (French) — web application, ML and MLOps part](docs/RAPPORT_FINAL.md)
 - [Evidence index](docs/evidence/README.md)
+- [Commit ID map — old and current IDs after the history rewrite of 2026-12-19](docs/COMMIT_MAP.md)

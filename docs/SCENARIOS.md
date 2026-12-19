@@ -2,6 +2,8 @@
 
 > Exécutés **réellement** en local le 2026-12-17 sur la branche `feature/mlops`, avec le pipeline CT (`python -m ml.ct run`), le serveur MLflow local et l'API de staging locale (port 8020). Politique de promotion **v1 gelée, inchangée** pendant tous les scénarios (SHA-256 de `promotion_policy.yaml` : `3e56bec9…48291b08`, identique avant et après). Les splits gelés (`validation`, `test`) n'ont pas changé (sommes SHA-256 vérifiées). Le jeu de test n'a été lu par aucun scénario. Preuves brutes : [evidence/phase14/](evidence/phase14/).
 
+> **Identifiants de commits** : ceux cités ici datent d'avant la réécriture de l'historique du 2026-12-19 ; commits actuels dans [COMMIT_MAP.md](COMMIT_MAP.md).
+
 ## Protocole commun
 
 1. Le changement est **commité** (le CT refuse un arbre de travail modifié, sauf sorties du pipeline).
