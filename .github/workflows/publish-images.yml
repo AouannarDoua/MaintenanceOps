@@ -99,6 +99,9 @@ jobs:
     name: Déployer sur Azure K3s
     needs: publish
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    permissions:
+      contents: read
+      id-token: write
     uses: ./.github/workflows/cd-azure.yml
     with:
       api_image: ghcr.io/aouannardoua/maintenanceops-api@${{ needs.publish.outputs.api_digest }}
