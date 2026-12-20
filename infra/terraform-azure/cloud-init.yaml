@@ -1,0 +1,26 @@
+#cloud-config
+# Installation de K3s au premier démarrage de la VM Azure.
+# L'adresse IP publique est injectée par Terraform pour le certificat TLS de l'API Kubernetes.
+package_update: true
+packages:
+  - ca-certificates
+  - curl
+
+runcmd:
+  - mkdir -p /opt/maintenanceops
+  - |
+    PUBLIC_IP="${public_ip}"
+    if [ -z "$PUBLIC_IP" ]; then
+      PUBLIC_IP=$(curl -s -H "Metadata: true" "http://169.254.169.254/metadata/instance/network/interface/0/ipv4/ipAddress/0/publicIpAddress?api-version=2021-02-01&format=text")
+    fi
+    curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server --write-kubeconfig-mode 600 --tls-san $PUBLIC_IP" sh -
+  - systemctl enable k3s
+  - systemctl start k3s
+  - |
+    for i in $(seq 1 30); do
+      if KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl get nodes >/dev/null 2>&1; then
+        break
+      fi
+      sleep 5
+    done
+    KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl get nodes > /opt/maintenanceops/k3s-nodes.txt || true

@@ -1,0 +1,128 @@
+# Déploiement continu Azure de MaintenanceOps.
+# Met à jour les images Kubernetes par digest immuable sur la VM K3s,
+# vérifie le déploiement, lance le smoke test public, et revient en arrière si échec.
+# Aucun secret de longue durée : connexion Azure par OIDC.
+name: CD Azure
+
+"on":
+  workflow_call:
+    inputs:
+      api_image:
+        description: "Image API complète avec digest, par exemple ghcr.io/aouannardoua/maintenanceops-api@sha256:..."
+        required: true
+        type: string
+      frontend_image:
+        description: "Image frontend complète avec digest"
+        required: true
+        type: string
+      public_url:
+        description: "URL publique de démonstration"
+        required: true
+        type: string
+      model_version:
+        description: "Version du modèle déployée, annotée sur le déploiement API"
+        required: false
+        type: string
+        default: ""
+    outputs:
+      deploy_status:
+        description: "Résultat du déploiement"
+        value: ${{ jobs.deploy.outputs.deploy_status }}
+  workflow_dispatch:
+    inputs:
+      api_image:
+        description: "Image API complète avec digest"
+        required: true
+        type: string
+      frontend_image:
+        description: "Image frontend complète avec digest"
+        required: true
+        type: string
+      public_url:
+        description: "URL publique de démonstration"
+        required: true
+        type: string
+      model_version:
+        description: "Version du modèle déployée"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write
+
+# Un seul déploiement de production à la fois, jamais annulé en cours de route.
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Déployer sur K3s Azure
+    runs-on: ubuntu-latest
+    environment: production
+    outputs:
+      deploy_status: ${{ steps.result.outputs.deploy_status }}
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Se connecter à Azure par OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Mettre à jour les images par digest sur la VM K3s
+        env:
+          API_IMAGE: ${{ inputs.api_image }}
+          FRONTEND_IMAGE: ${{ inputs.frontend_image }}
+          MODEL_VERSION: ${{ inputs.model_version }}
+        run: |
+          set -euo pipefail
+          az vm run-command invoke \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name "${{ vars.AZURE_VM_NAME }}" \
+            --command-id RunShellScript \
+            --scripts "
+              set -e
+              export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+              kubectl -n maintenanceops set image deployment/api api=$API_IMAGE
+              kubectl -n maintenanceops set image deployment/frontend frontend=$FRONTEND_IMAGE
+              kubectl -n maintenanceops annotate deployment/api maintenanceops/model-version=$MODEL_VERSION --overwrite
+              kubectl -n maintenanceops rollout status deployment/api --timeout=300s
+              kubectl -n maintenanceops rollout status deployment/frontend --timeout=300s
+              echo DEPLOY_OK
+            " \
+            --query "value[0].message" -o tsv | tee /tmp/deploy-output.txt
+          grep -q DEPLOY_OK /tmp/deploy-output.txt
+
+      - name: Smoke test sur l'URL publique
+        run: python scripts/smoke_test.py --frontend-url "${{ inputs.public_url }}"
+
+      - name: Retour arrière si échec
+        if: failure()
+        run: |
+          set -euo pipefail
+          az vm run-command invoke \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name "${{ vars.AZURE_VM_NAME }}" \
+            --command-id RunShellScript \
+            --scripts "
+              set -e
+              export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+              kubectl -n maintenanceops rollout undo deployment/api
+              kubectl -n maintenanceops rollout undo deployment/frontend
+              kubectl -n maintenanceops rollout status deployment/api --timeout=300s
+              kubectl -n maintenanceops rollout status deployment/frontend --timeout=300s
+              echo ROLLBACK_OK
+            " \
+            --query "value[0].message" -o tsv | tee /tmp/rollback-output.txt
+          grep -q ROLLBACK_OK /tmp/rollback-output.txt
+
+      - name: Résultat du déploiement
+        id: result
+        if: always()
+        run: echo "deploy_status=${{ job.status }}" >> "$GITHUB_OUTPUT"
