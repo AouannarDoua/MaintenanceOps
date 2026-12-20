@@ -1,0 +1,158 @@
+{
+  "dataset": "raw",
+  "schema": "raw",
+  "passed": true,
+  "n_rows": 10000,
+  "n_columns": 14,
+  "n_errors": 0,
+  "checks": [
+    {
+      "name": "columns",
+      "passed": true,
+      "severity": "error",
+      "message": "exact expected columns",
+      "details": {
+        "missing": [],
+        "unexpected": []
+      }
+    },
+    {
+      "name": "min_rows",
+      "passed": true,
+      "severity": "error",
+      "message": "at least 100 rows",
+      "details": {
+        "rows": 10000
+      }
+    },
+    {
+      "name": "no_missing_values",
+      "passed": true,
+      "severity": "error",
+      "message": "no missing values",
+      "details": {
+        "per_column": {}
+      }
+    },
+    {
+      "name": "numeric_dtypes",
+      "passed": true,
+      "severity": "error",
+      "message": "numeric features are numeric",
+      "details": {
+        "bad": []
+      }
+    },
+    {
+      "name": "finite_values",
+      "passed": true,
+      "severity": "error",
+      "message": "no infinite values",
+      "details": {
+        "count": 0
+      }
+    },
+    {
+      "name": "plausibility_bounds",
+      "passed": true,
+      "severity": "error",
+      "message": "numeric features within physical plausibility bounds",
+      "details": {
+        "violations": {}
+      }
+    },
+    {
+      "name": "process_temperature_ge_air",
+      "passed": true,
+      "severity": "error",
+      "message": "process temperature >= air temperature",
+      "details": {
+        "rows": 0
+      }
+    },
+    {
+      "name": "product_type_categories",
+      "passed": true,
+      "severity": "error",
+      "message": "product_type in ('L', 'M', 'H')",
+      "details": {
+        "invalid": []
+      }
+    },
+    {
+      "name": "target_binary",
+      "passed": true,
+      "severity": "error",
+      "message": "target in {0, 1}",
+      "details": {
+        "values": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "name": "target_both_classes",
+      "passed": true,
+      "severity": "error",
+      "message": "both classes present",
+      "details": {
+        "values": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "name": "class_balance",
+      "passed": true,
+      "severity": "warning",
+      "message": "class distribution (informational)",
+      "details": {
+        "counts": {
+          "0": 9661,
+          "1": 339
+        },
+        "failure_rate": 0.0339
+      }
+    },
+    {
+      "name": "unique_row_id",
+      "passed": true,
+      "severity": "error",
+      "message": "'UDI' is unique",
+      "details": {
+        "duplicates": 0
+      }
+    },
+    {
+      "name": "no_duplicate_rows",
+      "passed": true,
+      "severity": "error",
+      "message": "no fully duplicated rows",
+      "details": {
+        "duplicates": 0
+      }
+    },
+    {
+      "name": "failure_mode_flags_binary",
+      "passed": true,
+      "severity": "error",
+      "message": "failure-mode flags in {0, 1}",
+      "details": {
+        "bad": []
+      }
+    },
+    {
+      "name": "target_failure_mode_consistency",
+      "passed": true,
+      "severity": "warning",
+      "message": "rows where target and failure-mode flags disagree (informational)",
+      "details": {
+        "failure_without_mode": 9,
+        "mode_without_failure": 18,
+        "multi_mode_rows": 24
+      }
+    }
+  ]
+}

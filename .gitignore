@@ -62,3 +62,12 @@ junit*.xml
 *.swp
 .DS_Store
 Thumbs.db
+
+# ---------- API runtime (local) ----------
+/bundle/
+/var/
+
+# ---------- Frontend ----------
+node_modules/
+/frontend/dist/
+/frontend/coverage/

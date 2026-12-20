@@ -1,0 +1,156 @@
+{
+  "dataset": "validation",
+  "schema": "prepared",
+  "passed": true,
+  "n_rows": 1500,
+  "n_columns": 8,
+  "n_errors": 0,
+  "checks": [
+    {
+      "name": "no_leakage_or_identifier_columns",
+      "passed": true,
+      "severity": "error",
+      "message": "no failure-mode flag nor product_id in prepared data",
+      "details": {
+        "found": []
+      }
+    },
+    {
+      "name": "columns",
+      "passed": true,
+      "severity": "error",
+      "message": "exact expected columns",
+      "details": {
+        "missing": [],
+        "unexpected": []
+      }
+    },
+    {
+      "name": "min_rows",
+      "passed": true,
+      "severity": "error",
+      "message": "at least 100 rows",
+      "details": {
+        "rows": 1500
+      }
+    },
+    {
+      "name": "no_missing_values",
+      "passed": true,
+      "severity": "error",
+      "message": "no missing values",
+      "details": {
+        "per_column": {}
+      }
+    },
+    {
+      "name": "numeric_dtypes",
+      "passed": true,
+      "severity": "error",
+      "message": "numeric features are numeric",
+      "details": {
+        "bad": []
+      }
+    },
+    {
+      "name": "finite_values",
+      "passed": true,
+      "severity": "error",
+      "message": "no infinite values",
+      "details": {
+        "count": 0
+      }
+    },
+    {
+      "name": "plausibility_bounds",
+      "passed": true,
+      "severity": "error",
+      "message": "numeric features within physical plausibility bounds",
+      "details": {
+        "violations": {}
+      }
+    },
+    {
+      "name": "process_temperature_ge_air",
+      "passed": true,
+      "severity": "error",
+      "message": "process temperature >= air temperature",
+      "details": {
+        "rows": 0
+      }
+    },
+    {
+      "name": "product_type_categories",
+      "passed": true,
+      "severity": "error",
+      "message": "product_type in ('L', 'M', 'H')",
+      "details": {
+        "invalid": []
+      }
+    },
+    {
+      "name": "target_binary",
+      "passed": true,
+      "severity": "error",
+      "message": "target in {0, 1}",
+      "details": {
+        "values": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "name": "target_both_classes",
+      "passed": true,
+      "severity": "error",
+      "message": "both classes present",
+      "details": {
+        "values": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "name": "class_balance",
+      "passed": true,
+      "severity": "warning",
+      "message": "class distribution (informational)",
+      "details": {
+        "counts": {
+          "0": 1449,
+          "1": 51
+        },
+        "failure_rate": 0.034
+      }
+    },
+    {
+      "name": "unique_row_id",
+      "passed": true,
+      "severity": "error",
+      "message": "'udi' is unique",
+      "details": {
+        "duplicates": 0
+      }
+    },
+    {
+      "name": "no_duplicate_rows",
+      "passed": true,
+      "severity": "error",
+      "message": "no fully duplicated rows",
+      "details": {
+        "duplicates": 0
+      }
+    },
+    {
+      "name": "categorical_dtypes",
+      "passed": true,
+      "severity": "error",
+      "message": "categorical features are strings",
+      "details": {
+        "bad": []
+      }
+    }
+  ]
+}

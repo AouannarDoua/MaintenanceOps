@@ -1,0 +1,15 @@
+{
+  "dataset": "AI4I 2020 Predictive Maintenance Dataset",
+  "source_page": "https://archive.ics.uci.edu/dataset/601/ai4i+2020+predictive+maintenance+dataset",
+  "download_url": "https://archive.ics.uci.edu/static/public/601/ai4i+2020+predictive+maintenance+dataset.zip",
+  "doi": "10.24432/C5HS5C",
+  "license": "CC BY 4.0",
+  "synthetic": true,
+  "downloaded_at": "2026-12-16T22:58:55.906076+00:00",
+  "archive_sha256": "f601f14294bcf190f9d720676b7f0aea46a26cde9ab8ebc7b4f8174d9d26b252",
+  "archive_bytes": 522170,
+  "csv_member": "ai4i2020.csv",
+  "csv_sha256": "dc6630cd9b1f0f853922fad78a1b6436570d3f1ec863f1dd5c4340ac56bc8a8e",
+  "csv_bytes": 522048,
+  "stored_at": "data/raw/ai4i2020.csv"
+}

@@ -1,7 +1,9 @@
 # DevOps Handoff — contrat d'intégration ML & MLOps ↔ DevOps & Cloud
 
-> **Auteure** : Doua (ML & MLOps) · **Destinataire** : Imane (DevOps & Cloud)
-> **Version** : 0.1 (phase 1, 2026-12-16), document **vivant** mis à jour à chaque phase.
+> **Auteure** : Doua (application web, ML & MLOps) · **Destinataire** : Imane (DevOps & Cloud)
+> **Version** : 0.9 (phase 9, 2026-12-17), document **vivant** mis à jour à chaque phase.
+>
+> **Répartition révisée le 2026-12-17** : Doua réalise toute l'application web (frontend React + backend FastAPI), le ML et le MLOps. Imane réalise le DevOps & Cloud (CI/CD, Playwright, SonarQube Cloud, Docker, registre, Terraform/AWS, K3s, déploiement, smoke tests en pipeline, rollback, Prometheus/Grafana/Alertmanager). Ce document décrit **ce dont l'application a besoin** ; l'infrastructure reste entièrement à Imane.
 
 Ce document permet à Imane de commencer sa partie **sans attendre** la fin de la partie ML. Chaque section est marquée :
 
@@ -19,32 +21,113 @@ Toute modification d'un élément ✅ sera signalée explicitement dans le journ
 
 Voir les schémas de [PHASE_0_ARCHITECTURE.md](PHASE_0_ARCHITECTURE.md) (§5, §6 et §7).
 
-Résumé : le frontend (Imane) appelle l'API FastAPI (Doua). L'API sert un modèle scikit-learn **embarqué dans l'image Docker** et expose `/metrics`, que Prometheus (Imane) collecte. Le workflow CT (Doua) entraîne, évalue et enregistre le modèle dans MLflow, puis appelle le CD (Imane) **uniquement** si le candidat est accepté.
+Résumé : le frontend React (Doua) appelle l'API FastAPI (Doua) par le chemin **relatif** `/api`. L'API sert un modèle scikit-learn **embarqué dans l'image Docker** et expose `/metrics`, que Prometheus (Imane) collecte. Le workflow CT (Doua) entraîne, évalue et enregistre le modèle dans MLflow, puis appelle le CD (Imane) **uniquement** si le candidat est accepté.
 
-## 2. Exécution de l'API 🟡 (code disponible en phase 5)
+### Frontend et reverse proxy 🟡 (frontend livré en phases 6 à 9)
+
+```text
+navigateur ──> https://<hôte>/            fichiers statiques du frontend (build Vite)
+           └─> https://<hôte>/api/<route>  ──(préfixe /api retiré)──> service API :8000 /<route>
+```
+
+- Le frontend n'a **aucune URL d'API codée en dur** : il appelle `/api/...` (variable de build `VITE_API_BASE_PATH`, défaut `/api`).
+- Frontend et API partagent donc la **même origine** : CORS est inutile en production (`CORS_ALLOWED_ORIGINS` vide).
+- Le reverse proxy (nginx du conteneur frontend **ou** ingress K3s, au choix d'Imane) doit **retirer le préfixe** `/api` avant de transmettre à l'API. En local, c'est le proxy de développement de Vite qui le fait.
+- `/health`, `/ready` et `/metrics` restent accessibles **à la racine du service API**, pour les sondes et Prometheus, sans passer par le frontend.
+
+#### Build du frontend ✅ (phase 6)
+
+| Élément | Valeur |
+|---|---|
+| Dossier | `frontend/` |
+| Node.js | >= 22.22 (testé : Node 24.15, npm 11.12) ; installation **reproductible** : `npm ci` (lockfile versionné) |
+| Build | `npm run build` → fichiers **statiques** dans `frontend/dist/` (`index.html` + `assets/` hachés) |
+| Variable de build | `VITE_API_BASE_PATH` (défaut `/api`) : lue **au build**, pas à l'exécution |
+| Serveur | n'importe quel serveur statique (nginx recommandé) ; **aucun processus Node en production** |
+| Routage SPA | toute URL inconnue doit renvoyer `index.html` (ex. nginx : `try_files $uri /index.html;`) ; routes : `/`, `/predict`, `/history`, `/performance`, `/model`, `/system` |
+| Cache | `assets/*` : immuables (nom haché), cache long ; `index.html` : `no-cache` |
+| Proxy | `location /api/ { proxy_pass http://<service-api>:8000/; }` (le `/` final retire le préfixe) |
+| Contrôles CI suggérés | `npm ci`, `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run test:coverage`, `npm run build` |
+
+`API_PROXY_TARGET` n'est utilisé **que** par le serveur de développement Vite ; il ne sert pas en production.
+
+## 2. Exécution de l'API ✅ (phase 5)
 
 | Élément | Valeur |
 |---|---|
 | Python | **3.12** (image de base recommandée : `python:3.12-slim`) |
 | Dépendances de l'image | `requirements.txt` **uniquement** (sans DVC, MLflow, XGBoost ni outils de test) |
-| Commande | `uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1` |
+| Commande | `uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1 --no-access-log` (l'application écrit elle-même un log d'accès JSON par requête, avec `request_id`) |
 | Port | **8000** (TCP) |
-| Workers | **1 par conteneur** ; on monte en charge avec des réplicas K8s, car `prometheus_client` ne gère pas le multi-workers sans configuration spéciale |
-| Utilisateur | Non-root recommandé ; l'application n'écrit rien sur le disque |
+| Workers | **1 par conteneur** ; on monte en charge avec des réplicas K8s (voir §6, justifié par les mesures de la phase 4) |
+| Utilisateur | Non-root recommandé. Seule écriture disque : l'historique SQLite (`./var/` par défaut, voir « Historique des prédictions ») |
 | Répertoire de travail | La racine du dépôt copiée dans l'image (`/app`) |
 
 ### Variables d'environnement
 
 | Variable | Défaut | Rôle |
 |---|---|---|
-| `APP_ENV` | `development` | `development` ou `production` |
-| `LOG_LEVEL` | `INFO` | Niveau des logs (JSON structurés sur stdout) |
-| `MODEL_DIR` | `models` | Dossier contenant `model.joblib` et `metadata.json` |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | Origines du frontend autorisées, séparées par des virgules. **Imane : me donner l'URL finale du frontend** |
+| `APP_ENV` | `development` | `development`, `test`, `staging` ou `production` (affiché dans `/system/info`) |
+| `LOG_LEVEL` | `INFO` | Niveau des logs (JSON structurés sur stdout, un objet par ligne) |
+| `MODEL_DIR` | `bundle` | Dossier du **bundle** du modèle (voir ci-dessous). Chemin conseillé dans l'image : `/app/bundle` |
+| `DATABASE_URL` | `sqlite:///./var/maintenanceops.db` | Historique des prédictions (URL SQLAlchemy). **Secret** si elle contient un mot de passe |
+| `CORS_ALLOWED_ORIGINS` | vide | Vide = CORS désactivé (même origine via le proxy). À renseigner seulement si le frontend est servi depuis une autre origine |
+| `APP_ROOT_PATH` | vide | Préfixe ajouté par le proxy (ex. `/api`). N'affecte que `/docs` et l'OpenAPI ; les routes restent à la racine |
+| `APP_GIT_SHA` | non définie | Commit de l'image, injecté par la CI au build (affiché dans `/system/info`) |
+| `APP_VERSION` | `0.1.0` | Version de l'application (OpenAPI, `/system/info`) |
+| `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS` | non définies | **À fixer à `1` dans le Deployment.** Sans elles, numpy/scikit-learn créent des pools de threads de la taille de l'**hôte** (24 threads mesurés sur le PC de dev), sans tenir compte de la limite CPU du conteneur. Précaution : le gain de latence n'a **pas** été démontré localement (§6) |
 
-Le modèle est **immuable dans l'image** : `MODEL_DIR/model.joblib` et `MODEL_DIR/metadata.json` (chemin conseillé dans l'image : `/app/models/`). Aucun téléchargement de modèle au démarrage.
+Le modèle est **immuable dans l'image**, sous la forme d'un **bundle** produit par `python -m ml.package` (aucun téléchargement au démarrage) :
 
-## 3. Routes API ✅
+| Fichier du bundle | Contenu |
+|---|---|
+| `model.joblib` | Pipeline entraîné (copie identique octet pour octet) |
+| `metadata.json` | Métadonnées d'entraînement (source de la Model Card) |
+| `evaluation.json` | Rapport de validation **de cet artefact** (métriques, IC, courbes ROC/PR, calibration) |
+| `selection.json` | Preuves de sélection (comparaison phase 3, étude phase 4) |
+| `input_profile.json` | Plages observées des entrées dans le jeu d'entraînement |
+| `promotion_policy.json` | Politique de promotion figée v1 |
+| `manifest.json` | SHA-256 et taille de chaque fichier ci-dessus |
+
+Au démarrage, l'API **vérifie le SHA-256 de chaque fichier** contre `manifest.json`, puis la cohérence modèle / métadonnées / évaluation, avant de charger le modèle. Si une vérification échoue, l'API démarre quand même (`/health` = 200), mais `/ready` répond **503** avec la raison et les routes du modèle répondent 503 : Kubernetes n'envoie alors aucun trafic au pod. Taille mesurée du bundle C1 : **≈ 214 Ko**.
+
+### Historique des prédictions (état) ✅ — **impact sur le déploiement**
+
+Chaque prédiction valide est enregistrée (entrées, score, décision, version du modèle, latence). **L'API n'est donc plus sans état.** Deux options, au choix d'Imane :
+
+| Option | Configuration | Contraintes |
+|---|---|---|
+| **A. SQLite (défaut, le plus simple)** | Volume persistant (PVC `ReadWriteOnce`, 1 Gi largement suffisant) monté sur `/app/var` | **1 seul réplica** et stratégie `Recreate` (deux pods ne doivent jamais écrire le même fichier SQLite pendant un rolling update) |
+| **B. PostgreSQL** | `DATABASE_URL=postgresql+psycopg://...` depuis un Secret K8s | Plusieurs réplicas possibles. Il faudra **ajouter le pilote** `psycopg[binary]` à `requirements.txt` : me prévenir, je l'ajoute et je teste |
+
+- Le schéma (table `predictions`) est créé automatiquement au démarrage s'il n'existe pas.
+- Si l'écriture de l'historique échoue, la prédiction est **quand même renvoyée** (`"stored": false`) et le compteur `prediction_storage_failures_total` augmente.
+- La disponibilité de la base n'entre **pas** dans `/ready` (elle est visible dans `/system/info`), pour ne pas retirer du trafic un pod qui sait encore prédire.
+
+### Contenu obligatoire de l'image ✅ (fixé en phase 3)
+
+| À copier | Pourquoi |
+|---|---|
+| `app/` | Code de l'API |
+| `ml/` (package complet, au minimum `__init__.py`, `features.py`, `preprocess.py`) | L'artefact joblib contient la classe `ml.preprocess.PhysicsFeatures` : **sans `ml/`, le modèle ne se charge pas** (`ModuleNotFoundError`) |
+| `bundle/` (7 fichiers, produit par `python -m ml.package`) | Modèle servi, métadonnées et rapports servis par l'API |
+| `requirements.txt` | Les versions doivent être **identiques** à celles de l'entraînement : `metadata.json` → `library_versions` (scikit-learn 1.10.0, numpy 2.5.5, pandas 3.1.2, joblib 1.6.0) |
+
+À exclure (`.dockerignore`) : `.venv/`, `data/`, `models/`, `notebooks/`, `reports/`, `tests/`, `.git/`, `mlruns/`, `var/`, `frontend/`, `.env`. **Ne pas exclure `bundle/`.**
+
+### Dépendances nécessaires à l'inférence ✅ (vérifiées en phase 4)
+
+| Nécessaire (`requirements.txt`) | **Pas** nécessaire dans l'image |
+|---|---|
+| `scikit-learn==1.10.0` (tire `scipy`, `threadpoolctl`), `numpy==2.5.5`, `pandas==3.1.2`, `joblib==1.6.0` : chargement et exécution du pipeline | `xgboost` (le modèle servi est une RandomForest) |
+| `fastapi`, `uvicorn`, `pydantic`, `pydantic-settings` : API ; `sqlalchemy` : historique | `mlflow`, `dvc` (le modèle est copié dans l'image au build) ; `PyYAML` (la politique est fournie en JSON dans le bundle) |
+| `prometheus-client` : `/metrics` | `matplotlib`, `psutil` (rapports et benchmark uniquement), `pytest`, `ruff` |
+
+Le package `ml/` importe seulement numpy, pandas et scikit-learn quand on charge le modèle : `ml/plots.py` (matplotlib) et `ml/benchmark.py` (psutil) ne sont **jamais** importés par l'API.
+
+Artefact C1 mesuré en phase 4 : `model.joblib` = **144 494 octets**, `metadata.json` = **1 411 octets**.
+
+## 3. Routes API ✅ (phase 5 ; aucune route existante n'a changé)
 
 | Méthode | Route | Rôle | Codes |
 |---|---|---|---|
@@ -53,9 +136,17 @@ Le modèle est **immuable dans l'image** : `MODEL_DIR/model.joblib` et `MODEL_DI
 | POST | `/predict` | Prédiction | 200 / 422 / 500 |
 | GET | `/model-card` | Métadonnées du modèle **réellement servi** | 200 / 503 |
 | GET | `/metrics` | Métriques Prometheus (format texte) | 200 |
-| GET | `/docs` | Swagger UI | 200 |
+| GET | `/docs` | Swagger UI (`/openapi.json` = contrat complet, généré) | 200 |
+| GET | `/model/input-schema` | Bornes, plages observées et valeurs de référence (formulaire du frontend) | 200 / 503 |
+| GET | `/model/performance` | Évaluation de validation du modèle chargé (métriques, IC, courbes, calibration, comparaison) | 200 / 503 |
+| GET | `/predictions` | Historique paginé et filtrable | 200 / 422 |
+| GET | `/predictions/export` | Historique en CSV (mêmes filtres) | 200 / 422 |
+| GET | `/predictions/stats` | Agrégats de l'historique pour le tableau de bord | 200 / 422 |
+| GET | `/system/info` | État du service, du modèle, de la base et du runtime (sans secret ni chemin) | 200 |
 
-## 4. Contrats JSON 🟡 (champs stables ; messages d'erreur finalisés en phase 5)
+Toutes les réponses portent l'en-tête `X-Request-ID` (repris de la requête s'il est valide, sinon généré), également présent dans les logs JSON.
+
+## 4. Contrats JSON ✅ (finalisés en phase 5)
 
 ### `POST /predict` — requête
 
@@ -70,94 +161,175 @@ Le modèle est **immuable dans l'image** : `MODEL_DIR/model.joblib` et `MODEL_DI
 }
 ```
 
-| Champ | Type | Contraintes (provisoires, ajustées sur l'EDA en phase 2) |
-|---|---|---|
-| `product_type` | string | `"L"`, `"M"` ou `"H"` |
-| `air_temperature` | number (K) | Fini, plage physique plausible |
-| `process_temperature` | number (K) | Fini, plage physique plausible |
-| `rotational_speed` | number (rpm) | Fini, > 0 |
-| `torque` | number (Nm) | Fini, ≥ 0 |
-| `tool_wear` | number (min) | Fini, ≥ 0 |
+| Champ | Type | Contrainte ✅ (fixée en phase 2, source : `ml/features.py`) | Plage observée dans les données |
+|---|---|---|---|
+| `product_type` | string | `"L"`, `"M"` ou `"H"` | L 60 %, M 30 %, H 10 % |
+| `air_temperature` | number (K) | 250 ≤ x ≤ 350 | 295,3 – 304,5 |
+| `process_temperature` | number (K) | 250 ≤ x ≤ 400 **et** ≥ `air_temperature` | 305,7 – 313,8 |
+| `rotational_speed` | number (rpm) | 1 ≤ x ≤ 5 000 | 1 168 – 2 886 |
+| `torque` | number (Nm) | 0 ≤ x ≤ 150 | 3,8 – 76,6 |
+| `tool_wear` | number (min) | 0 ≤ x ≤ 500 | 0 – 253 |
 
-Les champs supplémentaires sont **refusés**. Les valeurs `NaN` et `Infinity` sont refusées.
+- Les champs supplémentaires sont **refusés**. Les valeurs `NaN` et `Infinity` sont refusées.
+- Les entiers sont acceptés pour les champs numériques (`1500` comme `1500.0`).
+- Côté frontend, Imane peut reprendre ces bornes pour une validation immédiate. **L'API reste la référence.**
+- Les bornes rejettent les valeurs physiquement impossibles. Pour une valeur hors de la plage observée mais dans les bornes, la prédiction est une **extrapolation**. Le frontend peut l'afficher comme un avertissement (proposition à discuter).
 
 ### `POST /predict` — réponse 200
 
+Réponse **réelle** observée le 2026-12-17 avec le modèle C1, pour la requête ci-dessus :
+
 ```json
 {
+  "id": 1,
+  "created_at": "2026-12-17T14:39:52.914209Z",
   "prediction": 0,
   "label": "normal",
-  "failure_probability": 0.08,
-  "model_version": "v1"
+  "risk_score": 0.05446742374536859,
+  "decision_threshold": 0.5,
+  "calibrated": false,
+  "model_version": "C1-b08daf0ec92d",
+  "artifact_sha256": "b08daf0ec92d35c00bfd9e3062db4ab26f7527c4b268d9402d87375f823486f0",
+  "out_of_range": [],
+  "score_band": {"low": 0.0520, "high": 0.0574, "n": 150, "failures": 1, "observed_failure_rate": 0.0067},
+  "stored": true
 }
 ```
 
-Les valeurs ci-dessus sont **illustratives**. `label` vaut `"normal"` ou `"failure_risk"`. `failure_probability` est un **score de risque estimé** dans [0, 1], qui n'est pas une probabilité calibrée. Le frontend doit l'afficher comme tel, avec la mention « prototype académique, données synthétiques ».
+| Champ | Sens |
+|---|---|
+| `risk_score` | Score du modèle dans [0, 1]. **Ce n'est pas une probabilité calibrée** (`calibrated: false`) : C1 surestime le risque |
+| `prediction`, `label` | `1` / `"failure_risk"` si `risk_score >= decision_threshold`, sinon `0` / `"normal"` |
+| `score_band` | Sur le jeu de **validation**, machines dont le score tombait dans la même tranche, et combien ont réellement eu une panne. C'est le contexte honnête à afficher à la place d'une « probabilité » |
+| `out_of_range` | Entrées valides mais **hors de la plage observée à l'entraînement** (extrapolation), avec la plage |
+| `model_version` | Version du registre après promotion (phase 12). D'ici là, identifiant dérivé du contenu : `<config>-<12 premiers caractères du SHA-256 de l'artefact>` |
+| `id`, `stored` | Identifiant dans l'historique ; `stored: false` et `id: null` si l'écriture a échoué |
 
-### Réponse d'erreur 4xx (forme provisoire)
+### Réponse d'erreur (toutes les erreurs 4xx et 5xx)
 
 ```json
 {
   "error": "validation_error",
   "message": "Invalid input. Fix the fields listed in 'details' and retry.",
   "details": [
-    {"field": "product_type", "issue": "must be one of L, M, H", "received": "X"}
-  ]
+    {"field": "product_type", "issue": "Input should be 'L', 'M' or 'H'", "received": "X"},
+    {"field": "extra", "issue": "Extra inputs are not permitted", "received": 1}
+  ],
+  "request_id": "3c61a3c5ba904ffc9edb04d9afc066f8"
 }
 ```
+
+| `error` | Code HTTP | Quand |
+|---|---|---|
+| `validation_error` | 422 | Corps ou paramètres invalides (types, bornes, champ inconnu, JSON mal formé, `NaN`/`Infinity`, process < air) |
+| `not_found` / `method_not_allowed` | 404 / 405 | Route ou méthode inconnue |
+| `model_not_ready` | 503 | Bundle absent ou invalide (en-tête `Retry-After: 30`) |
+| `internal_error` | 500 | Erreur inattendue : aucun détail interne n'est renvoyé, la trace est dans les logs avec le même `request_id` |
 
 ### `GET /model-card` — forme
 
-```json
-{
-  "model_version": "v1",
-  "architecture": "RandomForestClassifier",
-  "config": "C1",
-  "params": {"n_estimators": 100, "max_depth": 5},
-  "dataset_version": "D1",
-  "dvc_hash": "<full hash>",
-  "git_commit": "<full 40-char sha>",
-  "mlflow_run_id": "<full run id>",
-  "metrics": {"f1_macro": 0.0, "recall_failure": 0.0, "average_precision": 0.0},
-  "training_duration_seconds": 0.0,
-  "training_date": "<ISO 8601>"
-}
-```
+Sections : `model_version`, `model_version_source` (`artifact_sha256` ou `registry`), `architecture`, `config`, `params`, `decision_threshold`, `score_is_calibrated`, `training` (dataset, lignes, SHA-256 des données, date, durée), `traceability` (SHA-256 de l'artefact, commit Git, `dvc_hash`, `mlflow_run_id`, SHA-256 du jeu de validation), `runtime`, `validation_metrics`, `promotion_policy`, `intended_use`, `out_of_scope`, `limitations`. Les champs pas encore produits (`dvc_hash`, `mlflow_run_id` avant les phases 10 et 11) valent `null`.
 
-Les valeurs ci-dessus sont des **exemples de forme** ; les valeurs réelles proviennent de `metadata.json`. Garantie : `model_version` de `/model-card` est **toujours identique** à celle de `/predict`, car les deux routes lisent le même objet chargé en mémoire.
+Garantie : `model_version` de `/model-card` est **toujours identique** à celle de `/predict` (test d'intégration), car les deux routes lisent le même bundle chargé en mémoire.
 
-Un fichier d'exemples de requêtes valides et invalides sera fourni dans `examples/` (phase 5).
+### Historique : paramètres de `/predictions` et `/predictions/export`
 
-## 5. Sondes Kubernetes 🟡
+`limit` (1 à 200, défaut 50), `offset`, `label` (`normal` / `failure_risk`), `product_type`, `min_score`, `max_score` (0 à 1), `date_from`, `date_to` (ISO 8601, UTC si sans fuseau), `model_version`. Tri : du plus récent au plus ancien.
+
+
+## 5. Sondes Kubernetes 🟡 (délais dérivés des mesures de phase 4 ; à confirmer dans le cluster)
+
+Mesuré en local (Windows, processus neuf, médiane de 5) : démarrage jusqu'au « modèle prêt » en **1,6 à 2,2 s**, **3,3 s** au maximum. L'import des bibliothèques en représente presque tout ; `joblib.load` ne prend que **13 ms**. Une petite instance (vCPU partagé, disque EBS) peut être plusieurs fois plus lente. On prévoit donc une marge large, cohérente avec le budget `max_cold_start_seconds: 30` de la politique de promotion.
 
 ```yaml
-livenessProbe:
-  httpGet: { path: /health, port: 8000 }
-  initialDelaySeconds: 10
-  periodSeconds: 15
-  failureThreshold: 3
+startupProbe:                 # protects the slow first start, then hands over
+  # /ready = 503 until a VERIFIED bundle is loaded (never because of the database)
+  httpGet: { path: /ready, port: 8000 }
+  periodSeconds: 2
+  failureThreshold: 15        # up to 30 s to become ready
 readinessProbe:
   httpGet: { path: /ready, port: 8000 }
-  initialDelaySeconds: 5
   periodSeconds: 10
   failureThreshold: 3
+livenessProbe:
+  httpGet: { path: /health, port: 8000 }
+  periodSeconds: 15
+  failureThreshold: 3
+  timeoutSeconds: 2           # a prediction takes 6-34 ms locally; /health does not predict
 ```
 
-Les délais seront ajustés sur le temps de démarrage **mesuré** (phase 4).
+## 6. Ressources CPU / mémoire 🟡 (mesures locales réelles ; à vérifier dans le cluster)
 
-## 6. Ressources CPU / mémoire 🟡 (mesures réelles en phase 4)
+### 6.1 Mesures réelles (phase 4)
 
-Estimation **provisoire, non mesurée** :
+Source : `python -m ml.benchmark`, rapport `reports/benchmark/benchmark_local_windows.json` et 3 répétitions dans `reports/benchmark/runs/`.
+
+**Machine** : Intel Core i7-12850HX (16 cœurs physiques, 24 logiques, CPU hybride P/E), 31,7 Gio de RAM, Windows 11, Python 3.12.10, sur secteur. D'autres applications tournaient (CPU système de 9 à 17 % au démarrage).
+
+| Mesure | Valeur | Protocole |
+|---|---|---|
+| Entraînement C1 (4 900 lignes) | 0,23 s (médiane) ; 0,45 s lors d'une exécution lente | 1 échauffement + 5 répétitions |
+| Démarrage à froid (imports + chargement) | 1,62 à 1,73 s (médiane), 3,3 s au maximum | 5 processus neufs par exécution |
+| `joblib.load` seul | 12 à 13 ms | idem |
+| Mémoire : interpréteur seul | 17 Mio | RSS d'un processus neuf |
+| Mémoire : bibliothèques importées | 162 Mio | numpy + pandas + scikit-learn (+ scipy) |
+| Mémoire : **modèle chargé, au repos** | **164 Mio** | le modèle lui-même ajoute environ 2 Mio |
+| Mémoire : pic pendant le chargement | 165 Mio | `peak_wset` Windows |
+| Mémoire : **pic pendant l'inférence** | **169 Mio** | après 200 prédictions unitaires + 1 lot de 1 500 lignes |
+| Latence unitaire p50 / p95 / p99 | **6,1 / 7,2 / 7,9 ms** (4 exécutions stables : p95 de 7,1 à 7,3) | 100 appels d'échauffement + 5 × 400 appels ; dict → DataFrame d'une ligne → `predict_proba` |
+| Latence au **pire** observé | p50 22,9 / p95 33,6 / p99 38,6 ms | 1re exécution, machine 3 à 4 fois plus lente (entraînement compris) ; cause non établie (cœurs E, gestion d'énergie ?) |
+| Débit séquentiel (1 thread) | 157 à 164 prédictions/s (45/s au pire) | 1 / latence moyenne |
+| Débit par lot | environ 150 000 lignes/s | `predict_proba` sur 1 500 lignes |
+| CPU pendant les prédictions | **100 % d'un cœur** | temps CPU du processus / temps réel |
+
+Décomposition d'un appel unitaire (≈ 15 ms au moment de la mesure) : RandomForest ≈ 55 %, `ColumnTransformer` ≈ 27 %, variables physiques ≈ 7 %, création du DataFrame < 1 %. Le coût est **fixe par appel** : un lot de 1 500 lignes coûte à peine plus qu'une seule ligne.
+
+**Ces chiffres ne sont PAS des mesures Docker ou Kubernetes.** Ils ne comprennent ni HTTP, ni Uvicorn, ni FastAPI, ni la validation Pydantic, ni les limites cgroup. Ils mesurent le coût du modèle seul, sur un CPU de bureau rapide. Les mesures du conteneur et du pod (`docker stats`, `kubectl top pod`, latences `/metrics`) restent à faire en phase d'intégration, sur la vraie instance.
+
+### 6.2 Pod FastAPI : requests et limits proposées
 
 ```yaml
 resources:
-  requests: { cpu: 100m, memory: 256Mi }
-  limits:   { cpu: 500m, memory: 512Mi }
+  requests: { cpu: 250m,  memory: 256Mi }
+  limits:   { cpu: 1000m, memory: 512Mi }
 ```
 
-Ces valeurs seront remplacées par des valeurs dérivées des mesures du benchmark : mémoire au repos et en inférence, latences p50 et p95.
+| Valeur | Justification |
+|---|---|
+| `memory request 256Mi` | 164 Mio mesurés au repos (modèle chargé), plus FastAPI, Uvicorn et Prometheus, **estimés** à +30 à 60 Mio (à mesurer en phase 5) : environ 200 à 230 Mio |
+| `memory limit 512Mi` | Environ 2 fois le pic estimé. Marge pour un modèle plus gros (C2 a des arbres plus profonds) et pour les pics de requêtes. Le budget de la politique de promotion est de 300 Mio de pic mesuré |
+| `cpu request 250m` | Charge de démonstration faible. Une prédiction occupe un cœur à 100 % pendant 6 à 34 ms |
+| `cpu limit 1000m` | **Pas en dessous d'un cœur** : avec 250m, la limitation CFS étalerait une prédiction de 34 ms CPU sur plus de 100 ms de temps réel. Un worker Python n'utilise de toute façon qu'un seul cœur (GIL) |
 
-## 7. Tests et couverture ✅ (commandes) / ⏳ (suites complètes en phase 6)
+### 6.3 Nombre de workers Uvicorn : **1 par pod**
+
+- L'inférence est **liée au CPU et mono-thread** (100 % d'un cœur mesuré) : avec le GIL, un worker Python n'exploite qu'un seul cœur à la fois.
+- Chaque worker supplémentaire **duplique** les 164 Mio (bibliothèques et modèle). Deux workers demanderaient environ 400 Mio par pod.
+- Avec plusieurs workers, `prometheus_client` exige le mode multiprocess (`PROMETHEUS_MULTIPROC_DIR`), et les compteurs par processus deviennent plus délicats.
+- Pour monter en charge, **augmenter les réplicas** du Deployment, avec un réplica par cœur disponible. Pour la démo, 1 réplica suffit ; 2 si la mémoire du nœud le permet (rolling update sans coupure).
+- Le endpoint `/predict` sera une fonction **synchrone** (`def`, pas `async def`). FastAPI l'exécute alors dans son pool de threads, sans bloquer la boucle d'événements (phase 5).
+
+### 6.4 Estimation prudente de toute la pile sur un seul nœud K3s (**non mesurée**)
+
+| Composant | Mémoire (estimation) | CPU au repos | Remarque |
+|---|---|---|---|
+| Système (Ubuntu) + containerd | 300 à 500 Mio | faible | |
+| K3s server (API server, scheduler, kine/SQLite, CoreDNS, Traefik, metrics-server) | 500 à 900 Mio | 0,1 à 0,3 vCPU | Le plan de contrôle consomme en continu |
+| API FastAPI (1 à 2 réplicas) | 256 à 512 Mio (requests) | 0,25 à 0,5 | **mesuré localement** : 164 à 169 Mio par processus |
+| Serveur MLflow 3.18 (+ SQLite sur PVC) | 300 à 600 Mio | faible | Ses workers gunicorn multiplient la mémoire |
+| Prometheus (scrape 15 s, rétention courte) | 300 à 600 Mio | faible | Grandit avec la rétention et le nombre de séries |
+| Grafana | 150 à 300 Mio | faible | |
+| **Total** | **environ 1,8 à 3,4 Gio** | | **sans compter** les pics de déploiement (deux pods API pendant un rolling update) |
+
+**Conclusions prudentes, à vérifier :**
+- Une instance à **2 Gio** de RAM (classe t3.small) est **très probablement insuffisante** : le total estimé atteint ou dépasse 2 Gio avant même les pics.
+- **4 Gio** (classe t3.medium) paraît le **minimum plausible**, avec peu de marge. **8 Gio** (classe t3.large) serait confortable.
+- Ces chiffres sont des **ordres de grandeur, non mesurés**. Avant de choisir l'instance, il faut **déployer, puis mesurer** avec `kubectl top nodes`, `kubectl top pods -A` et `free -m`, au repos puis pendant un test de charge.
+- L'entraînement du CT tourne sur le runner GitHub Actions, **pas** sur l'instance EC2 : il n'ajoute aucune charge au cluster.
+- Les instances t3 fonctionnent avec des crédits CPU : un test de charge prolongé peut épuiser ces crédits et fausser les mesures.
+- Disque : prévoir au moins 20 Gio (gp3). Il faut stocker les images (python 3.12 slim + scikit-learn, taille **à mesurer** au build) et les données de Prometheus.
+
+## 7. Tests et couverture ✅ (backend en phase 5 ; frontend en phase 9)
 
 ```bash
 python -m pip install -r requirements-dev.txt
@@ -169,7 +341,21 @@ python scripts/check_env.py   # functional environment check
 
 - `coverage.xml` est produit **à la racine** avec des chemins **relatifs** (`relative_files = true` dans `pyproject.toml`).
 - Pour SonarQube Cloud : `sonar.python.coverage.reportPaths=coverage.xml`, `sonar.sources=app,ml,scripts`, `sonar.tests=tests`, `sonar.python.version=3.12`.
-- Les tests d'intégration auront besoin d'un **petit modèle de test** généré par une fixture. Ils n'exigeront ni DVC, ni S3, ni MLflow distant.
+- Les tests d'intégration de l'API (`tests/integration/`) construisent eux-mêmes un **petit bundle réel** à partir de données synthétiques (entraînement, évaluation, packaging). Ils n'exigent **ni données, ni modèle, ni DVC, ni S3, ni MLflow**, ni base externe (SQLite en mémoire).
+- Résultat local de la phase 5 : **274 tests réussis, couverture 96 %**.
+
+**Frontend** (dossier `frontend/`, Node >= 22.22) :
+
+```bash
+npm ci
+npm run lint && npm run format:check && npm run typecheck
+npm run test:coverage   # Vitest + Testing Library + MSW (API simulée dans les tests uniquement) + axe-core
+npm run build
+```
+
+- Rapport de couverture : `frontend/coverage/` (`lcov.info` pour SonarQube : `sonar.javascript.lcov.reportPaths=frontend/coverage/lcov.info`, `sonar.sources` + `frontend/src`, exclure `frontend/src/**/*.test.ts*` et `frontend/src/test/**`).
+- Les tests frontend n'ont besoin **ni de l'API, ni du modèle, ni du réseau** (MSW intercepte `fetch`).
+- Résultats détaillés et commandes : [TESTING.md](TESTING.md).
 
 ## 8. Besoins AWS S3 et IAM 🟡 (région **eu-west-3**)
 
@@ -182,7 +368,7 @@ python scripts/check_env.py   # functional environment check
 - **Authentification CI : GitHub Actions OIDC** (`aws-actions/configure-aws-credentials`, `permissions: id-token: write`). Le trust est limité au dépôt et à la branche `main` (`token.actions.githubusercontent.com:sub = repo:<owner>/MaintenanceOps:ref:refs/heads/main`). **Aucune clé d'accès** n'est stockée dans GitHub.
 - Deux rôles à privilèges minimaux : `maintenanceops-ct` et `maintenanceops-cd`.
 - Bucket : chiffrement SSE-S3, blocage de l'accès public, versioning activé (protection des releases).
-- Volume attendu : quelques dizaines de Mo.
+- Volume des données **mesuré** en phase 2 : 1,10 Mo au total (1 096 378 octets : fichier brut de 0,52 Mo, quatre partitions, D1 et manifestes). Artefacts de modèle **mesurés** en phase 4 : 146 Ko par version (`model.joblib` + `metadata.json`). Total attendu : quelques dizaines de Mo.
 - **En attente** : le nom du compte GitHub propriétaire (nécessaire au trust OIDC).
 
 ## 9. Besoins MLflow 🟡 (MLflow sur K3s, provisoire)
@@ -198,7 +384,7 @@ python scripts/check_env.py   # functional environment check
 
 Modèle enregistré : `maintenanceops-failure-classifier`. Alias utilisés : `candidate` (accepté, pas encore déployé) et `champion` (déployé et validé par les smoke tests).
 
-## 10. Contrat CT → CD 🟡 (implémentation en phase 9)
+## 10. Contrat CT → CD 🟡 (implémentation en phase 12)
 
 - Le CD d'Imane est un **reusable workflow** (`on: workflow_call`). Le CT l'appelle uniquement si `promotion_status == accepted`.
 - **Entrées** : `model_version` (ex. `v3`), `mlflow_run_id`, `bundle_s3_uri`, `bundle_sha256`, `git_sha` (40 caractères).
@@ -213,17 +399,23 @@ Modèle enregistré : `maintenanceops-failure-classifier`. Alias utilisés : `ca
 - `concurrency: production-deploy` est partagé par tous les jobs de déploiement.
 - Si un commit ne modifie que du code applicatif, le CI/CD d'Imane construit l'image avec le bundle du **champion** actuel, **jamais** avec « latest ».
 
-## 11. Métriques Prometheus 🟡 (instrumentation complète en phase 11)
+## 11. Métriques Prometheus 🟡 (implémentées en phase 5 ; complétées en phase 13)
+
+Noms **réellement exposés** par `/metrics` depuis la phase 5 (ils remplacent la proposition provisoire) :
 
 | Métrique | Type | Labels (faible cardinalité) |
 |---|---|---|
-| `http_requests_total` | Counter | `method`, `route`, `status_code` |
+| `http_requests_total` | Counter | `method`, `route` (gabarit, ex. `/predictions` ; `unmatched` pour les 404), `status` |
 | `http_request_duration_seconds` | Histogram | `method`, `route` |
-| `predictions_total` | Counter | `model_version`, `label` |
-| `prediction_duration_seconds` | Histogram | `model_version` |
-| `invalid_predictions_total` | Counter | `reason` |
-| `prediction_errors_total` | Counter | `error_type` |
-| `model_info` | Gauge (= 1) | `model_version`, `architecture`, `config`, `dataset_version` |
+| `predictions_total` | Counter | `label`, `model_version` |
+| `prediction_risk_score` | Histogram | — (distribution des scores renvoyés) |
+| `model_inference_duration_seconds` | Histogram | — (temps passé dans le modèle seul) |
+| `invalid_predictions_total` | Counter | — (rejets 422 sur `/predict`) |
+| `prediction_out_of_range_inputs_total` | Counter | `field` (5 valeurs possibles) |
+| `prediction_storage_failures_total` | Counter | — |
+| `model_loaded` | Gauge | — (1 si un bundle vérifié est chargé) |
+| `model_load_duration_seconds` | Gauge | — |
+| `model_info` | Gauge (= 1) | `model_version`, `config`, `artifact_sha256` |
 
 Les entrées brutes des utilisateurs ne sont **jamais** collectées. Les rejets de validation Pydantic sont comptés même s'ils se produisent avant la fonction de prédiction.
 
@@ -233,20 +425,38 @@ Alerte prévue :
 sum(increase(invalid_predictions_total[1m])) >= 5
 ```
 
-La règle Alertmanager complète et la procédure de test seront fournies en phase 11.
+La règle Alertmanager complète et la procédure de test seront fournies en phase 13.
 
-## 12. Smoke tests ⏳ (phase 9)
+## 12. Smoke tests ✅ (script livré en phase 9 ; intégration CD en attente)
 
-`scripts/smoke_test.py --base-url <url> --expected-version vN` vérifie :
-- `/health` → 200 ;
-- `/ready` → 200 ;
-- `/predict` valide → 200, avec `model_version == vN` ;
-- `/predict` invalide → 4xx, puis une requête valide → 200 ;
-- `/model-card` → `model_version == vN`.
+`scripts/smoke_test.py` (bibliothèque standard Python uniquement : aucune dépendance à installer dans le job CD).
 
-Code de sortie différent de 0 en cas d'échec.
+```bash
+# À travers le frontend déployé (même chemin que le navigateur : /api/...)
+python scripts/smoke_test.py --frontend-url https://<hôte> --expect-model-version <version> --expect-sha256 <sha256>
+# Directement sur le service API (dans le cluster), avec /metrics
+python scripts/smoke_test.py --api-url http://<service-api>:8000 --check-metrics --expect-sha256 <sha256>
+```
 
-## 13. Rollback ⏳ (phase 9)
+| Vérification | Condition de succès |
+|---|---|
+| `GET /` et une route client (`/history`) | 200 `text/html` (fallback SPA) — seulement avec `--frontend-url` |
+| `GET /health` | 200 `{"status":"ok"}` |
+| `GET /ready` | 200 `ready` (attend jusqu'à `--ready-timeout`, défaut 60 s) |
+| `GET /model-card` | même `model_version` que `/ready` ; `--expect-model-version` et `--expect-sha256` comparés |
+| `GET /model/input-schema` | 200, 5 champs numériques |
+| `POST /predict` invalide | 422, enveloppe `validation_error` avec `request_id` |
+| `POST /predict` valide | 200, `0 ≤ risk_score ≤ 1`, `calibrated=false`, classe cohérente avec le seuil, version attendue |
+| Historique | la prédiction est relue dans `GET /predictions` |
+| `GET /predictions/export` | 200 `text/csv` |
+| `GET /model/performance` | 200, `test_set_used=false` |
+| `GET /metrics` (option `--check-metrics`) | `model_loaded 1.0` et `predictions_total` présents |
+
+- Sortie : rapport JSON sur stdout ; **code 0** si tout passe, **1** sinon (à utiliser pour déclencher le rollback).
+- La vérification de prédiction **écrit une ligne** dans l'historique ; `--skip-predict` l'évite.
+- Testé : 5 tests d'intégration contre un vrai serveur uvicorn (`tests/integration/test_smoke_test.py`) et exécution réelle à travers le build de production (`vite preview` + proxy `/api`) : 13/13 vérifications réussies ([docs/evidence/phase9/smoke_test_frontend_proxy.json](evidence/phase9/smoke_test_frontend_proxy.json)).
+
+## 13. Rollback ⏳ (phase 12)
 
 En cas d'échec des smoke tests : `kubectl rollout undo` (Imane). L'alias `champion` **n'est pas modifié**, donc le modèle stable précédent reste la référence pour les comparaisons et les reconstructions d'image.
 
@@ -261,3 +471,11 @@ Le digest est enregistré comme tag de la version MLflow et comme annotation du 
 | Date | Version | Changement |
 |---|---|---|
 | 2026-12-16 | 0.1 | Création : contrats d'API, exécution, variables, S3/IAM, MLflow, CT→CD, métriques (provisoires) |
+| 2026-12-17 | 0.9 | Phase 9 : `scripts/smoke_test.py` livré (§12, options réelles `--frontend-url`, `--api-url`, `--expect-model-version`, `--expect-sha256`, `--check-metrics`) ; tests frontend et couverture lcov (§7). Le frontend traite un 502/503/504 **sans enveloppe JSON** comme « API injoignable » : le proxy ne doit pas réécrire les 503 de l'API (qui portent l'enveloppe `model_not_ready`) |
+| 2026-12-17 | 0.8 | Phase 8 : pages Model Performance et Model Information. **Aucun changement de contrat d’API** (lecture de `GET /model/performance` et `GET /model-card`) |
+| 2026-12-17 | 0.7 | Phase 7 : pages Prediction et History. **Aucun changement de contrat d’API.** Le frontend appelle `GET /model/input-schema`, `POST /predict`, `GET /predictions` et `GET /predictions/export` (lien de téléchargement même origine : le proxy doit transmettre `Content-Disposition`) |
+| 2026-12-17 | 0.6 | Phase 6 : build du frontend (§1) : dossier, Node, `npm ci`, sortie statique `dist/`, `VITE_API_BASE_PATH` au build, fallback SPA, proxy `/api` |
+| 2026-12-17 | 0.5 | Phase 5 (backend) et **nouvelle répartition** (le frontend passe à Doua). **Changements du contrat** : `failure_probability` renommé `risk_score` (+ `decision_threshold`, `calibrated`, `score_band`, `out_of_range`, `id`, `stored`) ; enveloppe d'erreur finale avec `request_id` ; 7 nouvelles routes (§3) ; `MODEL_DIR` pointe vers le **bundle** (défaut `bundle`) ; `CORS_ALLOWED_ORIGINS` vide par défaut (même origine via `/api`) ; nouvelles variables `DATABASE_URL`, `APP_ROOT_PATH`, `APP_GIT_SHA` ; **API avec état** (historique, §2) ; noms réels des métriques (§11, label `status` au lieu de `status_code`) ; dépendance `sqlalchemy` |
+| 2026-12-17 | 0.4 | Phase 4 : ressources mesurées (§6.1), requests/limits proposées (§6.2), 1 worker Uvicorn par pod (§6.3), estimation de la pile complète (§6.4), sondes dérivées du démarrage mesuré (§5), dépendances d'inférence (§2), variables `*_NUM_THREADS` |
+| 2026-12-17 | 0.3 | Phase 3 : contenu obligatoire de l'image Docker (§2, `ml/` requis pour charger le modèle), taille de l'artefact C1 |
+| 2026-12-17 | 0.2 | Phase 2 : bornes d'entrée de `/predict` fixées (§4) ; données décrites dans [DATA_CARD.md](DATA_CARD.md) ; volume DVC/S3 mesuré (§8) |

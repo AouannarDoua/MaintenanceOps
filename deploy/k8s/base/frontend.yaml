@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: maintenanceops
+  labels:
+    app.kubernetes.io/name: maintenanceops-frontend
+    app.kubernetes.io/part-of: maintenanceops
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: maintenanceops-frontend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: maintenanceops-frontend
+        app.kubernetes.io/part-of: maintenanceops
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: frontend
+          # Replaced by Kustomize / CD with the immutable image digest.
+          image: maintenanceops-frontend:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 15
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: nginx-cache
+              mountPath: /var/cache/nginx
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: nginx-cache
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: maintenanceops
+  labels:
+    app.kubernetes.io/name: maintenanceops-frontend
+    app.kubernetes.io/part-of: maintenanceops
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: maintenanceops-frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

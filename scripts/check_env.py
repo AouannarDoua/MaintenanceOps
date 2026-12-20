@@ -313,7 +313,9 @@ def main() -> int:
     report = run_checks()
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
-        args.report.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        with args.report.open("w", encoding="utf-8", newline="\n") as handle:  # LF on every OS
+            json.dump(report, handle, indent=2)
+            handle.write("\n")
         print(f"Report written to {args.report}")
     print("ALL CHECKS PASSED" if report["all_passed"] else "SOME CHECKS FAILED")
     return 0 if report["all_passed"] else 1
