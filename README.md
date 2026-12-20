@@ -182,3 +182,5 @@ All versions are pinned and verified with Python 3.12.10 (`scripts/check_env.py`
 - [Data card — source, license, quality, splits](docs/DATA_CARD.md)
 - [Model selection — comparison and decision](docs/MODEL_SELECTION.md)
 - [DevOps handoff (contract with the DevOps & Cloud part)](docs/DEVOPS_HANDOFF.md)
+
+- [Guide de deploiement Azure K3s](docs/DEPLOIEMENT.md) : Terraform, K3s, CD automatique, rollback et suppression.
