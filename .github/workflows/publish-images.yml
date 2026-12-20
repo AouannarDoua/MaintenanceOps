@@ -56,6 +56,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Normalize GHCR owner
+        run: echo "GHCR_OWNER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
+
       - name: Build and push API image
         id: api
         uses: docker/build-push-action@v6
@@ -67,8 +70,8 @@ jobs:
             APP_GIT_SHA=${{ github.event.workflow_run.head_sha || github.sha }}
             APP_VERSION=${{ github.event.workflow_run.head_sha || github.sha }}
           tags: |
-            ghcr.io/${{ github.repository_owner }}/maintenanceops-api:${{ github.event.workflow_run.head_sha || github.sha }}
-            ghcr.io/${{ github.repository_owner }}/maintenanceops-api:latest
+            ghcr.io/${{ env.GHCR_OWNER }}/maintenanceops-api:${{ github.event.workflow_run.head_sha || github.sha }}
+            ghcr.io/${{ env.GHCR_OWNER }}/maintenanceops-api:latest
 
       - name: Build and push frontend image
         id: frontend
@@ -80,14 +83,14 @@ jobs:
           build-args: |
             VITE_API_BASE_PATH=/api
           tags: |
-            ghcr.io/${{ github.repository_owner }}/maintenanceops-frontend:${{ github.event.workflow_run.head_sha || github.sha }}
-            ghcr.io/${{ github.repository_owner }}/maintenanceops-frontend:latest
+            ghcr.io/${{ env.GHCR_OWNER }}/maintenanceops-frontend:${{ github.event.workflow_run.head_sha || github.sha }}
+            ghcr.io/${{ env.GHCR_OWNER }}/maintenanceops-frontend:latest
 
       - name: Record immutable digests
         run: |
           {
             echo "### Images publiées"
             echo ""
-            echo "- API : \`ghcr.io/${{ github.repository_owner }}/maintenanceops-api@${{ steps.api.outputs.digest }}\`"
-            echo "- Frontend : \`ghcr.io/${{ github.repository_owner }}/maintenanceops-frontend@${{ steps.frontend.outputs.digest }}\`"
+            echo "- API : \`ghcr.io/${{ env.GHCR_OWNER }}/maintenanceops-api@${{ steps.api.outputs.digest }}\`"
+            echo "- Frontend : \`ghcr.io/${{ env.GHCR_OWNER }}/maintenanceops-frontend@${{ steps.frontend.outputs.digest }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
