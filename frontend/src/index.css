@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+/* Dark mode is driven by data-theme on <html> (system preference or the user's choice). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Design tokens. Chart series and status colours come from the validated data-viz palette
+ * (categorical slots 1-2, fixed status steps); dark values are their dark-surface steps.
+ */
+:root {
+  color-scheme: light;
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --surface-2: #f1f3f6;
+  --border: rgb(11 11 11 / 0.1);
+  --text: #191919;
+  --text-muted: #5f6368;
+  --primary: #1b64be;
+  --primary-hover: #1757ac;
+  --primary-soft: #e6f0fc;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --good: #0aac23;
+  --good-text: #006c10;
+  --good-soft: #e5f6e8;
+  --warning: #fbb315;
+  --warning-text: #8a5800;
+  --warning-soft: #fff4d6;
+  --critical: #dc3c3d;
+  --critical-text: #b3261e;
+  --critical-soft: #fde8e8;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b0b0b;
+  --surface: #191919;
+  --surface-2: #222222;
+  --border: rgb(255 255 255 / 0.1);
+  --text: #efefef;
+  --text-muted: #9c9c9c;
+  --primary: #338ced;
+  --primary-hover: #519ced;
+  --primary-soft: #14263d;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --grid: #303030;
+  --axis: #474747;
+  --good: #0aac23;
+  --good-text: #53c556;
+  --good-soft: #12291a;
+  --warning: #fbb315;
+  --warning-text: #fbb315;
+  --warning-soft: #2e2510;
+  --critical: #dc3c3d;
+  --critical-text: #eb6263;
+  --critical-soft: #331616;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--border);
+  --color-ink: var(--text);
+  --color-muted: var(--text-muted);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-good: var(--good);
+  --color-good-text: var(--good-text);
+  --color-good-soft: var(--good-soft);
+  --color-warning: var(--warning);
+  --color-warning-text: var(--warning-text);
+  --color-warning-soft: var(--warning-soft);
+  --color-critical: var(--critical);
+  --color-critical-text: var(--critical-text);
+  --color-critical-soft: var(--critical-soft);
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,6 @@
+## eslint
+0 problems
+## prettier
+All matched files use Prettier code style!
+## typecheck
+0 errors

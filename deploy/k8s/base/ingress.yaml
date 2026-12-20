@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: maintenanceops
+  namespace: maintenanceops
+  labels:
+    app.kubernetes.io/part-of: maintenanceops
+spec:
+  ingressClassName: traefik
+  rules:
+    # Replace this host with the real DNS name before applying in AWS.
+    # TLS will be added with cert-manager once the domain is known.
+    - host: maintenanceops.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  name: http

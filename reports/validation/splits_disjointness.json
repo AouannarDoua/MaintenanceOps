@@ -1,0 +1,26 @@
+{
+  "dataset": "splits_disjointness",
+  "schema": "prepared",
+  "passed": true,
+  "n_rows": 10000,
+  "n_columns": 0,
+  "n_errors": 0,
+  "checks": [
+    {
+      "name": "partitions_disjoint",
+      "passed": true,
+      "severity": "error",
+      "message": "no shared row id",
+      "details": {
+        "overlaps": {
+          "train_pool_d1&train_pool_reserve": 0,
+          "train_pool_d1&validation": 0,
+          "train_pool_d1&test": 0,
+          "train_pool_reserve&validation": 0,
+          "train_pool_reserve&test": 0,
+          "validation&test": 0
+        }
+      }
+    }
+  ]
+}

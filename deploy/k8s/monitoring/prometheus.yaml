@@ -1,0 +1,171 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: maintenanceops
+  labels:
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/part-of: maintenanceops
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+    alerting:
+      alertmanagers:
+        - static_configs:
+            - targets:
+                - alertmanager.maintenanceops.svc.cluster.local:9093
+    rule_files:
+      - /etc/prometheus/rules.yml
+    scrape_configs:
+      - job_name: maintenanceops-api
+        metrics_path: /metrics
+        static_configs:
+          - targets:
+              - api.maintenanceops.svc.cluster.local:8000
+      - job_name: prometheus
+        static_configs:
+          - targets:
+              - localhost:9090
+  rules.yml: |
+    groups:
+      - name: maintenanceops
+        rules:
+          - alert: MaintenanceOpsApiDown
+            expr: up{job="maintenanceops-api"} == 0
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: MaintenanceOps API is unreachable
+              description: Prometheus cannot scrape the MaintenanceOps API for more than one minute.
+          - alert: MaintenanceOpsModelNotLoaded
+            expr: model_loaded == 0
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: MaintenanceOps model is not loaded
+              description: The API is running but no verified model bundle is loaded.
+          - alert: MaintenanceOpsManyInvalidPredictions
+            expr: sum(increase(invalid_predictions_total[1m])) >= 5
+            for: 0m
+            labels:
+              severity: warning
+            annotations:
+              summary: Many invalid prediction requests
+              description: At least five invalid prediction requests were received in one minute.
+          - alert: MaintenanceOpsPredictionStorageFailures
+            expr: sum(increase(prediction_storage_failures_total[5m])) > 0
+            for: 0m
+            labels:
+              severity: warning
+            annotations:
+              summary: Prediction history storage is failing
+              description: At least one prediction could not be stored in the history database.
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: prometheus-data
+  namespace: maintenanceops
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: maintenanceops
+  labels:
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/part-of: maintenanceops
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: prometheus
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: prometheus
+        app.kubernetes.io/part-of: maintenanceops
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.5.0
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=7d
+            - --web.enable-lifecycle
+          ports:
+            - name: http
+              containerPort: 9090
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: http
+            periodSeconds: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+              readOnly: true
+            - name: data
+              mountPath: /prometheus
+      volumes:
+        - name: config
+          configMap:
+            name: prometheus-config
+        - name: data
+          persistentVolumeClaim:
+            claimName: prometheus-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: maintenanceops
+  labels:
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/part-of: maintenanceops
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: prometheus
+  ports:
+    - name: http
+      port: 9090
+      targetPort: http

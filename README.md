@@ -16,8 +16,8 @@ Final-year AI engineering project, ENIAD Berkane:
 
 | Member | Scope |
 |---|---|
-| Doua Aouannar | ML & MLOps: data, EDA, validation, training, FastAPI backend, tests, DVC, MLflow, Continuous Training, Model Card, Prometheus instrumentation |
-| Imane | DevOps & Cloud: frontend, E2E tests, Docker, CI/CD, SonarQube Cloud, Terraform, AWS, K3s, monitoring stack |
+| Doua Aouannar | Web application (React frontend + FastAPI backend), ML and MLOps: data, EDA, validation, training, evaluation, tests, DVC, MLflow, Continuous Training, Model Card, Prometheus instrumentation |
+| Imane | DevOps & Cloud: CI/CD, E2E tests, SonarQube Cloud, Docker, Terraform, AWS, K3s, deployment, monitoring stack |
 
 ## Status
 
@@ -25,7 +25,76 @@ Final-year AI engineering project, ENIAD Berkane:
 |---|---|---|
 | 0 | Requirements analysis and architecture | Done ([docs/PHASE_0_ARCHITECTURE.md](docs/PHASE_0_ARCHITECTURE.md)) |
 | 1 | Git, Python 3.12 environment, project structure, dependencies | Done |
-| 2+ | Data, EDA, training, API, tests, DVC, MLflow, CT, monitoring | Planned |
+| 2 | Dataset download, EDA, data validation, frozen splits (D1 active) | Done ([docs/DATA_CARD.md](docs/DATA_CARD.md)) |
+| 3 | Preprocessing pipeline, model comparison, C1 trained on D1 | Done ([docs/MODEL_SELECTION.md](docs/MODEL_SELECTION.md)) |
+| 4 | Evaluation (baselines, errors, thresholds, calibration), benchmark, frozen promotion policy | Done ([docs/MODEL_SELECTION.md](docs/MODEL_SELECTION.md) §6-11) |
+| 5 | FastAPI backend: prediction, history, statistics, Model Card, performance, health, metrics | Done |
+| 6 | Frontend foundation (React, TypeScript, Vite, Tailwind): layout, routing, API client, Dashboard, System Health | Done |
+| 7 | Prediction page (schema-driven form, real model score, threshold, warnings) and Prediction History (URL filters, pagination, CSV export) | Done |
+| 8 | Model Performance (metrics with bootstrap CIs, confusion matrix, ROC / PR curves, threshold sweep, calibration, model comparison incl. Dummy baselines) and Model Information (Model Card) | Done |
+| 9 | Full local integration: smoke test script, accessibility audit, failure modes, persistence, responsive checks | Done ([docs/TESTING.md](docs/TESTING.md)) |
+| 10-14 | DVC, MLflow registry, Continuous Training, Prometheus, demonstration scenarios | Planned |
+
+## Data
+
+- **Source**: UCI AI4I 2020 (CC BY 4.0, synthetic), 10,000 rows, 339 failures (3.39%).
+- **Features (6)**: `product_type`, `air_temperature`, `process_temperature`, `rotational_speed`,
+  `torque`, `tool_wear`. Identifiers (`UDI`, `Product ID`) and failure-mode flags
+  (`TWF`, `HDF`, `PWF`, `OSF`, `RNF`, target leakage) are excluded.
+- **Frozen stratified splits (seed 42)**: D1 4,900 · reserve 2,100 (D2 = D1 + reserve) ·
+  validation 1,500 · test 1,500 (final report only). No overlap between partitions.
+- **Active training set**: D1. D2 is built only for Continuous Training scenario A.
+
+```powershell
+python -m ml.download_data
+python -m ml.split_data
+python -m ml.build_training_set --version D1
+python -m ml.validate_data --stage all
+```
+
+Exploratory analysis: [notebooks/01_eda.ipynb](notebooks/01_eda.ipynb), figures in `reports/figures/`.
+
+## Model
+
+One scikit-learn `Pipeline` saved as one joblib artifact: physics features (`temp_diff`,
+`power_w`, `strain`) -> `ColumnTransformer` (scaling + one-hot `product_type`) -> classifier.
+
+| Validation set (51 failures, threshold 0.5) | F1 macro | Recall (failure) | Average Precision | FN / FP |
+|---|---|---|---|---|
+| Dummy (always "normal") | 0.491 | 0.000 | 0.034 | 51 / 0 |
+| Logistic Regression + physics | 0.568 | 0.765 | 0.341 | 12 / 245 |
+| **Random Forest C1 + physics (selected for CT)** | 0.770 | **0.824** | 0.809 | **9** / 56 |
+| XGBoost + physics | **0.899** | 0.804 | **0.844** | 10 / **10** |
+
+Recall 95% bootstrap interval of C1: [0.725, 0.922]. With 51 failures, one failure is 0.02
+of recall. The test set is never used for selection or promotion.
+
+```powershell
+python -m ml.compare_models     # LR / RF / XGBoost study (CV on D1 + validation)
+python -m ml.prepare_data       # processed train / validation
+python -m ml.train              # models/model.joblib + models/metadata.json
+python -m ml.evaluate           # reports/metrics/validation.json + eval_*.png
+python -m ml.evaluation_study   # baselines, thresholds, calibration, error analysis
+python -m ml.benchmark          # latency, memory, cold start (local, in-process)
+python -m ml.promotion --help   # apply the frozen promotion_policy.yaml
+```
+
+`failure_probability` is a risk score, not a calibrated probability (C1 over-estimates risk:
+mean score 0.15 for a 3.4% failure rate).
+
+## Promotion policy (frozen v1, before scenarios A and B)
+
+A candidate replaces the champion only if **all** checks pass: same validation set and
+threshold 0.5; data validation passed; tests passed with coverage >= 90%; F1 macro, recall
+and AP >= 0.70; no regression beyond 0.01 (F1 macro), 0.02 (recall: one missed failure)
+and 0.025 (AP); artifact <= 25 MB, p95 latency <= 100 ms, peak memory <= 300 MiB, cold
+start <= 30 s, training <= 300 s. See [promotion_policy.yaml](promotion_policy.yaml).
+
+## Local benchmark (Windows, in-process, not Docker / K8s)
+
+C1: 144 KB artifact, 164 MiB RSS at rest / 169 MiB peak, cold start 1.6-1.7 s,
+single-row latency p50 6.1 ms / p95 7.2 ms / p99 7.9 ms, 100% of one core while predicting.
+Container and cluster figures will be measured on the deployed API.
 
 ## Quick start (Windows PowerShell)
 
@@ -40,11 +109,68 @@ python -m pytest
 
 On Linux/macOS, activate with `source .venv/bin/activate`.
 
+## Run the API locally
+
+The API serves a **bundle** (model + metadata + evaluation reports, integrity-checked at startup):
+
+```powershell
+python -m ml.evaluate --no-figures   # validation report of the trained model (needs data/ and models/)
+python -m ml.package                 # writes bundle/ (git-ignored)
+python -m uvicorn app.main:app --port 8000 --no-access-log
+```
+
+Then open http://localhost:8000/docs. The prediction history is stored in `var/maintenanceops.db` (SQLite, git-ignored).
+`risk_score` is a model score, **not a calibrated probability**. Configuration: [.env.example](.env.example); API contract: [docs/DEVOPS_HANDOFF.md](docs/DEVOPS_HANDOFF.md) §2-4.
+
+## Run the web application locally
+
+Requires Node.js >= 22.22 (tested with Node 24.15, npm 11.12). With the API running on port 8000:
+
+```powershell
+cd frontend
+npm ci
+npm run dev        # http://localhost:5173 (the dev server proxies /api/* to the API)
+```
+
+The frontend never contains an API host: it calls the relative path `/api` (`VITE_API_BASE_PATH`).
+In development, Vite strips the `/api` prefix and forwards to `API_PROXY_TARGET` (default `http://127.0.0.1:8000`).
+See [frontend/.env.example](frontend/.env.example).
+
+| Command (in `frontend/`) | Purpose |
+|---|---|
+| `npm run lint` / `npm run format:check` | ESLint / Prettier |
+| `npm run typecheck` | TypeScript (strict) |
+| `npm test` / `npm run test:coverage` | Vitest + Testing Library (API mocked with MSW in tests only) |
+| `npm run build` | Production build in `frontend/dist/` (static files) |
+
+## Run the whole application locally
+
+Two terminals, from the repository root (the model bundle must exist: see *Run the API locally*):
+
+```powershell
+# 1. API on http://localhost:8000 (Swagger UI: http://localhost:8000/docs)
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000 --no-access-log
+```
+
+```powershell
+# 2. Web application on http://localhost:5173 (proxies /api to the API)
+npm --prefix frontend run dev
+```
+
+Production build served locally (same proxy rules as the cloud): `npm --prefix frontend run build` then
+`npm --prefix frontend run preview` (http://localhost:4173). End-to-end check of the running stack:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/smoke_test.py --frontend-url http://localhost:4173 --check-metrics
+```
+
+Tests, coverage and the scenarios are described in [docs/TESTING.md](docs/TESTING.md).
+
 ## Dependencies
 
 | File | Purpose |
 |---|---|
-| `requirements.txt` | Serving only (FastAPI image): FastAPI, Uvicorn, Pydantic, scikit-learn, pandas, NumPy, joblib, prometheus-client |
+| `requirements.txt` | Serving only (FastAPI image): FastAPI, Uvicorn, Pydantic, SQLAlchemy, scikit-learn, pandas, NumPy, joblib, prometheus-client |
 | `requirements-ml.txt` | Training and MLOps: the serving stack plus XGBoost, MLflow, DVC (S3), Matplotlib, Seaborn, psutil |
 | `requirements-dev.txt` | Tests and tooling: pytest, pytest-cov, httpx, ruff, Jupyter kernel |
 
@@ -53,4 +179,6 @@ All versions are pinned and verified with Python 3.12.10 (`scripts/check_env.py`
 ## Documentation
 
 - [Phase 0 — analysis and architecture](docs/PHASE_0_ARCHITECTURE.md)
+- [Data card — source, license, quality, splits](docs/DATA_CARD.md)
+- [Model selection — comparison and decision](docs/MODEL_SELECTION.md)
 - [DevOps handoff (contract with the DevOps & Cloud part)](docs/DEVOPS_HANDOFF.md)

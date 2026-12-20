@@ -1,0 +1,100 @@
+{
+  "benchmark_version": 1,
+  "environment": "local-windows-inprocess",
+  "not_measured_here": [
+    "HTTP / FastAPI / Uvicorn overhead",
+    "Docker container limits",
+    "Kubernetes (K3s) pod resources"
+  ],
+  "started_at": "2026-12-17T09:47:25+00:00",
+  "duration_seconds": 33.236607,
+  "machine": {
+    "context": "local developer machine, in-process (no HTTP, no Docker, no Kubernetes)",
+    "os": "Windows 11 (10.0.26300)",
+    "cpu_model": "12th Gen Intel(R) Core(TM) i7-12850HX",
+    "cpu_physical_cores": 16,
+    "cpu_logical_cores": 24,
+    "cpu_max_mhz": 2100,
+    "ram_total_gib": 31.7,
+    "ram_available_gib_at_start": 11.4,
+    "system_cpu_percent_at_start": 11.1,
+    "on_battery": false,
+    "python": "3.12.10"
+  },
+  "artifact": {
+    "config": "C1",
+    "architecture": "RandomForestClassifier",
+    "dataset_version": "D1",
+    "artifact_sha256": "b08daf0ec92d35c00bfd9e3062db4ab26f7527c4b268d9402d87375f823486f0",
+    "model_joblib_bytes": 144494,
+    "metadata_json_bytes": 1411,
+    "library_versions": {
+      "scikit-learn": "1.10.0",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "joblib": "1.6.0"
+    }
+  },
+  "training": {
+    "rows": 4900,
+    "repetitions": 5,
+    "median_seconds": 0.22717500000726432,
+    "min_seconds": 0.22621600003913045,
+    "max_seconds": 0.23607670003548265
+  },
+  "cold_start": {
+    "runs": 5,
+    "cold_start_seconds": {
+      "median": 1.679898799979128,
+      "max": 1.735142899909988
+    },
+    "import_libraries_seconds_median": 1.6680469999555498,
+    "load_model_seconds_median_fresh_process": 0.013409800012595952,
+    "memory_mib_median": {
+      "bare_interpreter": 17.23046875,
+      "libraries_imported": 162.27734375,
+      "model_loaded_at_rest": 164.30859375,
+      "peak_during_load": 164.95703125,
+      "after_inference": 169.08984375,
+      "peak_during_inference": 169.08984375,
+      "model_increment_over_libraries": 2.03125
+    }
+  },
+  "inference": {
+    "load_seconds_in_warm_process": {
+      "first": 0.015487600001506507,
+      "median_of_5": 0.01368829992134124
+    },
+    "single_row_latency": {
+      "n": 2000,
+      "mean_ms": 6.363389999999999,
+      "std_ms": 0.8746465294506118,
+      "p50_ms": 6.2241,
+      "p95_ms": 7.298875,
+      "p99_ms": 9.001169999999998,
+      "max_ms": 34.1895,
+      "min_ms": 5.5811,
+      "warmup_calls": 100,
+      "rounds": 5,
+      "calls_per_round": 400,
+      "round_means_ms": [
+        6.48023225,
+        6.368330000000001,
+        6.389125250000001,
+        6.236379750000001,
+        6.34288275
+      ],
+      "includes": "dict -> 1-row DataFrame -> predict_proba (no HTTP, no validation)"
+    },
+    "throughput": {
+      "sequential_single_row_per_second": 157.14894105186076,
+      "batch_rows": 1500,
+      "batch_seconds_median": 0.009430699981749058,
+      "batch_rows_per_second": 159055.0015272359
+    },
+    "cpu_during_latency_loop": {
+      "process_cpu_percent_of_one_core": 99.41719470481635,
+      "threads": 53
+    }
+  }
+}
