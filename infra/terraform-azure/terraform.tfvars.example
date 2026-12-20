@@ -1,0 +1,14 @@
+# Exemple de variables, sans aucune valeur sensible.
+# Copier en terraform.tfvars, remplir, et ne jamais commiter terraform.tfvars.
+
+location             = "francecentral"
+resource_group_name  = "rg-maintenanceops-prod"
+vm_size              = "Standard_B2ms"
+root_volume_gb       = 30
+storage_account_name = "maintenanceopsartifacts"
+
+# Clé publique SSH uniquement, jamais la clé privée.
+ssh_public_key = "ssh-ed25519 AAAA... exemple-a-remplacer"
+
+# Remplacer par l'adresse IP publique du poste d'administration, en /32.
+allowed_ssh_cidrs = ["203.0.113.10/32"]
