@@ -94,3 +94,14 @@ jobs:
             echo "- API : \`ghcr.io/${{ env.GHCR_OWNER }}/maintenanceops-api@${{ steps.api.outputs.digest }}\`"
             echo "- Frontend : \`ghcr.io/${{ env.GHCR_OWNER }}/maintenanceops-frontend@${{ steps.frontend.outputs.digest }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-azure:
+    name: Déployer sur Azure K3s
+    needs: publish
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    uses: ./.github/workflows/cd-azure.yml
+    with:
+      api_image: ghcr.io/aouannardoua/maintenanceops-api@${{ needs.publish.outputs.api_digest }}
+      frontend_image: ghcr.io/aouannardoua/maintenanceops-frontend@${{ needs.publish.outputs.frontend_digest }}
+      public_url: ${{ vars.PUBLIC_URL }}
+    secrets: inherit
