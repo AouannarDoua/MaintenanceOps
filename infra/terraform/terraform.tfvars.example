@@ -1,0 +1,14 @@
+# Copier en terraform.tfvars, qui ne doit jamais être commité.
+aws_region   = "eu-west-3"
+environment  = "prod"
+instance_type = "t3.large"
+root_volume_gb = 30
+
+ssh_public_key    = "ssh-ed25519 AAAA... imane@maintenanceops"
+allowed_ssh_cidrs = ["203.0.113.10/32"]
+
+artifact_bucket_name = "maintenanceops-artifacts-a-remplacer"
+github_repository    = "AouannarDoua/MaintenanceOps"
+
+create_github_oidc_provider = true
+github_oidc_thumbprint      = "a-remplacer-par-lempreinte-actuelle"

@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - api.yaml
+  - frontend.yaml
+  - ingress.yaml
+
+# CD replaces these values with the registry image and immutable digest,
+# for example:
+# images:
+#   - name: maintenanceops-api
+#     newName: ghcr.io/OWNER/maintenanceops-api
+#     digest: sha256:...
+images:
+  - name: maintenanceops-api
+    newName: maintenanceops-api
+    newTag: local
+  - name: maintenanceops-frontend
+    newName: maintenanceops-frontend
+    newTag: local
